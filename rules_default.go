@@ -119,8 +119,11 @@ var defaultSignatures = []string{
 	// /@fs/etc/passwd, /static../etc/passwd and /../../../../etc/passwd arrive --
 	// is invisible to the query-side copy.
 	//
-	// Note Go does not clean dot segments out of a server-side request path, so
-	// the traversal pattern sees them exactly as they were sent.
+	// Behind Traefik's default sanitizePath, forward-slash dot segments are
+	// resolved before the plugin sees the path (/static/../../../../etc/passwd
+	// arrives as /etc/passwd); the backslash, %5C and %2F forms are not, and those
+	// are what the traversal pattern sees. With sanitizePath off, nothing resolves
+	// them and it sees every form as sent.
 	//
 	// Both separators, in both encodings. The plain `(?:\.\./){2,}` form missed
 	// `..\..\..\var/log/apache2/access.log`, which is how the same wordlists send

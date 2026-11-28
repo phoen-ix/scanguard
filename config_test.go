@@ -431,6 +431,8 @@ func TestRulesAddedFromMeasuredTraffic(t *testing.T) {
 		// sees — but the encoded forms must match too, because Traefik can be told
 		// to preserve them and the payload copy of this pattern reads RawQuery,
 		// which is never decoded. The old `(?:\.\./){2,}` matched only the first.
+		// Behind Traefik's default sanitizePath the first never reaches the plugin
+		// (it arrives resolved, as /etc/passwd); the backslash, %5C and %2F forms do.
 		"/../../../etc/passwd",
 		"/..\\..\\..\\windows/win.ini",
 		`/..%5C..%5C..%5Cvar/log/apache2/access.log`,
