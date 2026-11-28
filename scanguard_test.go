@@ -630,7 +630,26 @@ func TestMobileIronSignatureMatchesBothForms(t *testing.T) {
 			t.Errorf("%s is not matched by the default signatures", path)
 		}
 	}
-	for _, path := range []string{"/services/LogService", "/api/services/logs"} {
+	for _, path := range []string{"/api/services/logs"} {
+		if m.match(path) {
+			t.Errorf("%s matched a default signature; too broad, this is where false positives come from", path)
+		}
+	}
+}
+
+// The same probe sent as /mifs/..;/services/LogService: Traefik's default
+// sanitizePath resolves `..;` as a parent segment, so the plugin sees
+// /services/LogService. Matched as the whole path only (owner decision
+// 2026-11-28, false-positive risk accepted).
+func TestMobileIronDotDotSemicolonFormMatchesOnlyTheWholePath(t *testing.T) {
+	m, err := newMatcher(t.Name(), defaultSignatures)
+	if err != nil {
+		t.Fatalf("newMatcher: %v", err)
+	}
+	if !m.match("/services/LogService") {
+		t.Error("/services/LogService is not matched by the default signatures")
+	}
+	for _, path := range []string{"/api/services/logservice", "/services/logservice/x", "/services"} {
 		if m.match(path) {
 			t.Errorf("%s matched a default signature; too broad, this is where false positives come from", path)
 		}

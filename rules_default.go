@@ -165,6 +165,11 @@ var defaultSignatures = []string{
 	// default sanitizePath drops the `.;` segment, so behind it the plugin sees
 	// /mifs/services/LogService; with sanitizePath off, the raw form arrives.
 	`/mifs/(?:\.;/|services/logservice)`,
+	// Its `..;` form, /mifs/..;/services/LogService, arrives as /services/LogService
+	// after sanitizePath resolves `..;` as a parent segment. Anchored to the whole
+	// path on purpose, to keep false positives down; the owner accepted the
+	// remaining risk (2026-11-28).
+	`^/services/logservice$`,
 	`/solr/[^/]+/(?:admin|config|dataimport)`,
 	`/struts/[^/]*\.action`,
 	`/manager/(?:html|text)/`,

@@ -60,6 +60,9 @@ blocked "the PHPUnit RCE path" \
 # Traefik's default sanitizePath drops the `.;` segment before the plugin sees it.
 blocked "the MobileIron LogService probe (CVE-2020-15505)" \
   "$(hit 198.51.100.14 '/mifs/.;/services/LogService' --path-as-is)"
+# The `..;` form resolves to /services/LogService before the plugin sees it.
+blocked "the MobileIron LogService probe, ..; form" \
+  "$(hit 198.51.100.15 '/mifs/..;/services/LogService' --path-as-is)"
 blocked "a probing source stays banned on an innocent path" "$(hit 198.51.100.10 /)"
 
 say "Honeypot"
