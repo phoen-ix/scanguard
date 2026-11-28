@@ -158,7 +158,10 @@ var defaultSignatures = []string{
 	`/remote/fgt_lang`,
 	`/dana-na/`,
 	`/\+cscoe\+/`,
-	`/mifs/\.;/`,
+	// MobileIron CVE-2020-15505 is sent as /mifs/.;/services/LogService. Traefik's
+	// default sanitizePath drops the `.;` segment, so behind it the plugin sees
+	// /mifs/services/LogService; with sanitizePath off, the raw form arrives.
+	`/mifs/(?:\.;/|services/logservice)`,
 	`/solr/[^/]+/(?:admin|config|dataimport)`,
 	`/struts/[^/]*\.action`,
 	`/manager/(?:html|text)/`,

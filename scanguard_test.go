@@ -616,6 +616,27 @@ func TestSFTPCredentialSignaturesAreCovered(t *testing.T) {
 	}
 }
 
+// MobileIron CVE-2020-15505 is sent as /mifs/.;/services/LogService. Traefik's
+// default sanitizePath drops the `.;` segment from both URL.Path and RequestURI,
+// so behind it the plugin sees /mifs/services/LogService; with sanitizePath off
+// it sees the raw form. Both must match.
+func TestMobileIronSignatureMatchesBothForms(t *testing.T) {
+	m, err := newMatcher(t.Name(), defaultSignatures)
+	if err != nil {
+		t.Fatalf("newMatcher: %v", err)
+	}
+	for _, path := range []string{"/mifs/.;/x", "/mifs/services/LogService"} {
+		if !m.match(path) {
+			t.Errorf("%s is not matched by the default signatures", path)
+		}
+	}
+	for _, path := range []string{"/services/LogService", "/api/services/logs"} {
+		if m.match(path) {
+			t.Errorf("%s matched a default signature; too broad, this is where false positives come from", path)
+		}
+	}
+}
+
 func TestJoomlaAndWebshellSignaturesAreCovered(t *testing.T) {
 	m, err := newMatcher(t.Name(), defaultSignatures)
 	if err != nil {

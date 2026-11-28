@@ -75,7 +75,7 @@ Anything that starts Docker goes through `~/repos/.fleet/scripts/slot heavy scan
   `tools/yaegi-smoke/go.mod`'s Yaegi and mapstructure to what that Traefik
   pins, and re-run `streaming-check.sh`.
 - The harness keeps `enforcement.subnet` and `detectors.uaRotation` off (the
-  defaults). scanner-sim bans nine sources in 198.51.100.0/24 and `uniqueIp()`
+  defaults). scanner-sim bans ten sources in 198.51.100.0/24 and `uniqueIp()`
   hands out consecutive addresses, so tests' sources share /24s: with range
   escalation on they would ban each other. The one e2e test that needs it
   (`rules.spec.ts`, range escalation) enables it from the editor for itself, on

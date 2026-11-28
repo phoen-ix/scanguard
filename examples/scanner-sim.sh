@@ -57,6 +57,9 @@ blocked "/.env" "$(hit 198.51.100.11 /.env)"
 blocked "phpMyAdmin" "$(hit 198.51.100.12 /phpmyadmin/index.php)"
 blocked "the PHPUnit RCE path" \
   "$(hit 198.51.100.13 /vendor/phpunit/phpunit/src/util/php/eval-stdin.php)"
+# Traefik's default sanitizePath drops the `.;` segment before the plugin sees it.
+blocked "the MobileIron LogService probe (CVE-2020-15505)" \
+  "$(hit 198.51.100.14 '/mifs/.;/services/LogService' --path-as-is)"
 blocked "a probing source stays banned on an innocent path" "$(hit 198.51.100.10 /)"
 
 say "Honeypot"
