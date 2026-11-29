@@ -125,6 +125,16 @@ func (rt *runtime) issueBan(s *settings, key netip.Prefix, client string, det *d
 		if !rt.counters.claimReissue(key) {
 			return Ban{}, false
 		}
+		// The claim is ours, but the look at the list above came before it. A
+		// sibling can claim, write the ban and close its claim between the two,
+		// and then this request claimed a ban that is already back in the list:
+		// one burst in forty wrote it twice, with two events. Holding the claim
+		// nobody else can write, so one more look settles it; if the ban is
+		// there, hand the claim back and stand down.
+		if existing, ok := rt.activeBan(s, key, now); ok {
+			rt.counters.markBanRecorded(key)
+			return existing, false
+		}
 	}
 	duration := s.banDuration(offence)
 	// A re-issued ban ends where the ladder says the rung ends, not a full rung
