@@ -582,6 +582,52 @@ func TestDevSurfaceSignaturesAreCovered(t *testing.T) {
 	}
 }
 
+// The rest of the credential and configuration wordlists, added from 14 days of
+// live traffic. Most are anchored to the webroot: the must-not list is what a
+// code-hosting site serves from under a repository, and a reader there has to
+// stay unbanned.
+func TestConfigFileSignaturesAreCovered(t *testing.T) {
+	s := mustSettings(t, nil)
+
+	for _, path := range []string{
+		"/.env~", "/.env-sample", "/.env_backup", "/backend/.env-example",
+		"/.git/packed-refs", "/.git/ORIG_HEAD", "/.git/FETCH_HEAD", "/.git/COMMIT_EDITMSG",
+		"/.git/refs/heads/main", "/.git/logs/refs/heads/master", "/.git/info/refs", "/.git/description",
+		"/.hg/hgrc", "/.idea/dataSources.xml", "/.config/gh/hosts.yml", "/.config/llm/credentials",
+		"/.kube/config", "/.cursor/mcp.json", "/.continue/config.json", "/.codex/auth.json",
+		"/.gemini/settings.json", "/.azure/accessTokens.json", "/.cargo/credentials.toml",
+		"/.vscode/settings.json", "/.pypirc", "/.pgpass", "/.my.cnf", "/.dockercfg", "/.htaccess", "/.gitmodules",
+		"/docker-compose.yml", "/docker-compose.override.yml", "/compose.yaml",
+		"/Jenkinsfile", "/bitbucket-pipelines.yml", "/azure-pipelines.yml", "/.drone.yml", "/.appveyor.yml", "/ansible.cfg",
+		"/terraform.tfstate", "/terraform.tfstate.backup", "/terraform.tfvars", "/.terraform/terraform.tfstate",
+		"/config.env", "/sendgrid.env", "/config/master.key", "/app/config/parameters.yml", "/parameters.yaml",
+		"/settings.py", "/app/settings.py", "/app/etc/env.php", "/app/etc/local.xml", "/app/etc/local.xml.additional",
+		"/sites/default/settings.php", "/web.config", "/client_secrets.json", "/client_secret.json",
+		"/config.php.bak", "/configuration.php.old", "/wp-content/debug.log", "/elmah.axd", "/trace.axd",
+		"/server-info", "/debug/default/view", "/actions/debug/default/toolbar",
+		"/actuator/configprops", "/actuator/beans", "/litellm.yaml", "/litellm/config.yaml",
+	} {
+		if !s.sigMatcher.match(path) {
+			t.Errorf("default signatures do not match %s", path)
+		}
+	}
+	for _, path := range []string{
+		"/environment", "/.envrc", "/docs/example.env",
+		"/owner/repo.git/info/refs", "/owner/repo.git/HEAD",
+		"/owner/repo/src/branch/main/docker-compose.yml", "/owner/repo/src/branch/main/.vscode/settings.json",
+		"/owner/repo/src/branch/main/.cursor/rules", "/owner/repo/raw/branch/main/terraform.tfvars",
+		"/owner/repo/src/branch/main/web.config", "/owner/repo/src/branch/main/Jenkinsfile",
+		"/owner/repo/src/branch/main/.gitmodules", "/owner/repo/src/branch/main/settings.py",
+		"/api/server-info", "/blog/phpinfo", "/sites/default/default.settings.php",
+		"/app/etc/local.xml.template", "/config.php.dist", "/parameters.yml.dist",
+		"/debug/default/viewer", "/actuator/health", "/compose", "/jenkins", "/config/master.keys",
+	} {
+		if s.sigMatcher.match(path) {
+			t.Errorf("default signatures falsely match %s", path)
+		}
+	}
+}
+
 // The opt-in features ship off, with the defaults the README documents, and range
 // widths are not validated while range escalation is off: a deployment that
 // already keys bans at /24 must keep starting.

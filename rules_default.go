@@ -35,11 +35,14 @@ var defaultSignatures = []string{
 	`/(?:components/com_|modules/mod_)[^/]+/.*\.xml$`,
 
 	// Exposed VCS and editor metadata.
-	`/\.git/(?:config|head|index|logs/head)`,
+	// Past the four files a sweep opens with: the refs, logs and packed-refs are
+	// what a dump of the repository is rebuilt from, and the same wordlists walk
+	// them all. 230 sources / 11,990 requests in 14 days at one deployment.
+	`/\.git/(?:config|head|index|logs/|refs/|info/refs|packed-refs|orig_head|fetch_head|commit_editmsg|description)`,
 	`/\.svn/(?:entries|wc\.db)`,
-	`/\.hg/requires`,
+	`/\.hg/(?:requires|hgrc)`,
 	`/\.bzr/`,
-	`/\.idea/(?:workspace\.xml|modules\.xml)`,
+	`/\.idea/(?:workspace\.xml|modules\.xml|datasources\.xml)`,
 	`/\.vscode/sftp\.json`,
 	`/\.ds_store$`,
 
@@ -56,7 +59,10 @@ var defaultSignatures = []string{
 	`/ws_ftp\.ini`,
 
 	// Credentials and secrets left in webroots.
-	`/\.env(?:$|[./])`,
+	// The separators after .env are the ones editors and deploy scripts leave
+	// behind: .env.local, .env~, .env-sample, .env_backup. 469 sources asked for
+	// the last three forms in 14 days, and the bare [./] let every one through.
+	`/\.env(?:$|[./~_-])`,
 	`/\.aws/credentials`,
 	`/\.ssh/(?:id_[a-z0-9_]+|authorized_keys)`,
 	`/\.npmrc$`,
@@ -178,7 +184,7 @@ var defaultSignatures = []string{
 	`/nacos/v1/(?:auth/users|cs/configs)`,
 	`/druid/(?:index\.html|websession\.html)`,
 	`/geoserver/web`,
-	`/actuator/(?:env|heapdump|jolokia|threaddump)`,
+	`/actuator/(?:env|heapdump|jolokia|threaddump|configprops|beans|mappings)`,
 	`/console/login/loginform\.jsp`,
 	`/telescope/requests`,
 	`/server-status$`,
@@ -195,8 +201,8 @@ var defaultSignatures = []string{
 	// no webroot serves.
 	`/\.aws/config$`,
 	`/\.(?:anthropic|claude)/`,
-	`/\.config/(?:gcloud|anthropic)/`,
-	`/(?:litellm_config|openai-proxy(?:/config)?|bedrock/config)\.(?:ya?ml|json|toml)$`,
+	`/\.config/(?:gcloud|anthropic|gh|llm)/`,
+	`/(?:litellm(?:_config|/config)?|openai-proxy(?:/config)?|bedrock/config)\.(?:ya?ml|json|toml)$`,
 	`/\.git-credentials$`,
 	`/\.(?:bashrc|zshrc|bash_profile|bash_history|profile)$`,
 	`/\.(?:travis|gitlab-ci)\.ya?ml$`,
@@ -241,6 +247,52 @@ var defaultSignatures = []string{
 	// directory, reached with a static-file suffix so the server executes it.
 	// 6 sources / 9 requests, but a single request is a full environment dump.
 	`/graphapi/vendor/microsoft/microsoft-graph/tests/getphpinfo\.php`,
+
+	// Measured over 14 days of live traffic at one deployment (897k requests).
+	// These are the rest of the wordlists whose first entries the patterns above
+	// already match: on a protected router the source is banned before it gets
+	// this far, so they only showed in full on four routers that had no
+	// protection, at 100 to 470 sources each. None was answered 2xx by a real
+	// service; the only 2xx came from two single-page applications that answer
+	// 200 to any path.
+	//
+	// Most are anchored to the webroot on purpose. A code-hosting site serves a
+	// repository's own compose file, CI configuration or .vscode/settings.json
+	// from a path under the repository, and a browser there must not be banned
+	// for reading one.
+	//
+	// Credential stores and configuration of developer and AI tooling, all of
+	// them dot-directories of a home directory, not of a webroot.
+	`^/\.(?:kube|cursor|continue|codex|gemini|codeium|streamlit|dbeaver|azure|cargo)/`,
+	`^/\.vscode/settings\.json$`,
+	`^/\.(?:pypirc|pgpass|my\.cnf|dockercfg|htaccess|gitmodules)$`,
+	// Deployment and pipeline definitions left in the webroot.
+	`^/(?:docker-compose(?:\.override)?|compose)\.ya?ml$`,
+	`^/(?:(?:bitbucket|azure)-pipelines\.ya?ml|jenkinsfile|\.drone\.ya?ml|\.appveyor\.ya?ml|ansible\.cfg)$`,
+	`^/(?:\.terraform/)?terraform\.tf(?:state(?:\.backup)?|vars)$`,
+	// Any file named for its environment at the webroot: /config.env,
+	// /production.env, /sendgrid.env.
+	`^/[a-z0-9_.-]+\.env$`,
+	// Framework secrets and configuration that the framework reads off disk and
+	// never serves: the Rails master key, Symfony's parameters, Django's
+	// settings, Magento's and Drupal's database credentials, IIS's web.config,
+	// a Google OAuth client secret.
+	`/config/master\.key$`,
+	`/parameters\.ya?ml$`,
+	`^/(?:app/)?settings\.py$`,
+	`/app/etc/(?:env\.php|local\.xml(?:\.additional)?)$`,
+	`/sites/default/settings\.php$`,
+	`^/web\.config$`,
+	`/client_secrets?\.json$`,
+	// An editor's or an administrator's copy of a PHP configuration file: the
+	// extension stops PHP executing it and starts the web server serving it.
+	`/(?:config|configuration|settings)\.php\.(?:bak|old|save|swp|orig)$`,
+	// Logs and diagnostics pages: WordPress's debug log, ASP.NET's error log and
+	// trace viewer, Apache's mod_info and Yii's debug module.
+	`/wp-content/debug\.log$`,
+	`/(?:elmah|trace)\.axd$`,
+	`^/server-info$`,
+	`/debug/default/(?:view|index|toolbar)$`,
 }
 
 // defaultUserAgents matches security tooling that identifies itself.
