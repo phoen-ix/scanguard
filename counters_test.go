@@ -432,3 +432,69 @@ func TestClaimReissueIsOneShot(t *testing.T) {
 		t.Error("the put did not close the window again")
 	}
 }
+
+// The leak decides how slow a scanner may be, so the bucket has to outlive the
+// janitor's idle period when the leak says it should. Fifteen paths at a leak
+// of six hours are worth four days; the janitor used to drop the record after
+// one, and a source probing every few hours never accumulated.
+func TestSlowBucketSurvivesTheJanitor(t *testing.T) {
+	c := newCounters(100)
+	slow, drained := key("203.0.113.71/32"), key("203.0.113.72/32")
+	const leak, idle = 6 * time.Hour, 24 * time.Hour
+
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	for i := 0; i < 15; i++ {
+		if c.noteBadPath(slow, fmt.Sprintf("/a%d", i), now, 20, leak) {
+			t.Fatalf("tripped on path %d of 15 at capacity 20", i+1)
+		}
+	}
+	c.noteBadPath(drained, "/one", now, 20, leak)
+	c.noteBadPath(drained, "/two", now, 20, leak)
+
+	// 25 hours on, both are idle. One bucket has drained 4 of its 15, the other
+	// both of its 2.
+	now = now.Add(25 * time.Hour)
+	c.sweep(now, idle, idle, leak, 0)
+	if got := c.size(); got != 1 {
+		t.Fatalf("%d records after the sweep, want only the one whose bucket still holds level", got)
+	}
+
+	tripped := false
+	for i := 0; i < 9 && !tripped; i++ {
+		tripped = c.noteBadPath(slow, fmt.Sprintf("/b%d", i), now, 20, leak)
+	}
+	if !tripped {
+		t.Error("15 paths, 25 hours, 9 more: the bucket was not carried across the sweep")
+	}
+
+	// A detector that is off hands the janitor no leak, and its bucket goes on
+	// the idle rule as before.
+	c.noteBadPath(slow, "/c", now, 20, leak)
+	c.noteBadPath(slow, "/d", now, 20, leak)
+	c.sweep(now.Add(25*time.Hour), idle, idle, 0, 0)
+	if got := c.size(); got != 0 {
+		t.Errorf("%d records left with the detector off, want 0", got)
+	}
+}
+
+// At the cap the table drops bucket state before ladder positions. A banned
+// source is the least recently seen record there is, for the whole of its ban.
+func TestCounterCapEvictsBucketStateBeforeLadderPositions(t *testing.T) {
+	c := newCounters(10)
+	banned := key("203.0.113.80/32")
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+
+	if got, _ := c.recordOffence(banned, now, 24*time.Hour, func(int) time.Duration { return 24 * time.Hour }); got != 1 {
+		t.Fatalf("offence recorded as %d, want 1", got)
+	}
+	for i := 0; i < 10; i++ {
+		c.noteBadPath(key(fmt.Sprintf("198.51.100.%d/32", i)), "/x", now.Add(time.Duration(i+1)*time.Minute), 20, time.Minute)
+	}
+
+	if got := c.offences(banned); got != 1 {
+		t.Errorf("the oldest record held the only ladder position and was evicted (position %d)", got)
+	}
+	if got := c.size(); got > 10 {
+		t.Errorf("%d records, cap is 10", got)
+	}
+}

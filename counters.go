@@ -102,16 +102,28 @@ func (c *counters) getLocked(key netip.Prefix, now time.Time) *sourceState {
 // evictLocked drops the least-recently-seen tenth of the table. Batching keeps
 // the amortised cost of the cap near zero: a full scan happens once per
 // max/10 insertions rather than on every insertion.
+//
+// Records that hold a ladder position go last. A banned source never reaches
+// the counters, so its record is the least recently seen thing in the table for
+// the whole of its ban: evicting on age alone threw away exactly the rungs the
+// ladder exists to remember, and kept the bucket state of sources that had done
+// nothing yet.
 func (c *counters) evictLocked() {
 	type entry struct {
-		key  netip.Prefix
-		seen time.Time
+		key    netip.Prefix
+		seen   time.Time
+		ladder bool
 	}
 	all := make([]entry, 0, len(c.tbl))
 	for k, st := range c.tbl {
-		all = append(all, entry{key: k, seen: st.lastSeen})
+		all = append(all, entry{key: k, seen: st.lastSeen, ladder: st.offences > 0})
 	}
-	sort.Slice(all, func(i, j int) bool { return all[i].seen.Before(all[j].seen) })
+	sort.Slice(all, func(i, j int) bool {
+		if all[i].ladder != all[j].ladder {
+			return !all[i].ladder
+		}
+		return all[i].seen.Before(all[j].seen)
+	})
 
 	drop := len(c.tbl) - c.max + c.max/10
 	for i := 0; i < drop && i < len(all); i++ {
@@ -191,6 +203,17 @@ func (b *distinctBucket) note(item string, now time.Time, capacity int, leak tim
 		return true
 	}
 	return false
+}
+
+// holds reports whether the bucket would still have level left at now, without
+// draining it. The janitor asks before it drops an idle record: under a leak of
+// hours a bucket outlives the idle period, and a record swept in the meantime
+// took the source's whole history with it.
+func (b *distinctBucket) holds(now time.Time, leak time.Duration) bool {
+	if leak <= 0 || b.at.IsZero() {
+		return false
+	}
+	return b.level-float64(now.Sub(b.at))/float64(leak) > 0
 }
 
 // halfEvent rounds the continuous bucket level to the nearest whole event when
@@ -538,7 +561,16 @@ func (c *counters) forget(key netip.Prefix) {
 // emptied the ladder anyway, and the record goes on the ordinary idle rule. With
 // decay disabled the position is meant to be kept, and it is; the table cap still
 // bounds memory.
-func (c *counters) sweep(now time.Time, idle, decay time.Duration) {
+//
+// Bucket state is kept for as long as it means something, too. badLeak and
+// uaLeak are the leak intervals of the two distinct-item buckets, zero for a
+// detector that is off. A bucket drains one item per interval, so at a leak of
+// six hours fifteen remembered paths take four days to drain, and a source
+// probing once every few hours is idle for longer than idle between probes.
+// Swept on idleness alone, such a source started from nothing on every visit:
+// the leak is the one setting that decides how slow a scanner may be, and past
+// the idle period it silently stopped deciding anything.
+func (c *counters) sweep(now time.Time, idle, decay, badLeak, uaLeak time.Duration) {
 	if idle <= 0 {
 		idle = time.Hour
 	}
@@ -555,6 +587,9 @@ func (c *counters) sweep(now time.Time, idle, decay time.Duration) {
 			if now.Before(st.quietSince().Add(time.Duration(st.offences) * decay)) {
 				continue
 			}
+		}
+		if st.bad.holds(now, badLeak) || st.ua.holds(now, uaLeak) {
+			continue
 		}
 		if st.lastSeen.Before(cutoff) {
 			delete(c.tbl, k)

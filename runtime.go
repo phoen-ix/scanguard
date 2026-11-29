@@ -879,7 +879,20 @@ func (rt *runtime) tick() {
 	if s.subnet.Enabled && s.subnetWindow > idle {
 		idle = s.subnetWindow
 	}
-	rt.counters.sweep(now, idle, s.decay)
+	// The same for the failures a brute-force window is still counting.
+	if s.brute.Enabled && s.bruteWindow > idle {
+		idle = s.bruteWindow
+	}
+	// A leak only for a detector that is on: the buckets of one that was switched
+	// off hold what they held then, and nothing will ever drain them.
+	var badLeak, uaLeak time.Duration
+	if s.badPaths.Enabled {
+		badLeak = s.badPathsLeak
+	}
+	if s.uaRot.Enabled {
+		uaLeak = s.uaRotLeak
+	}
+	rt.counters.sweep(now, idle, s.decay, badLeak, uaLeak)
 
 	if err := rt.store().flush(); err != nil {
 		logWarn(rt.name, "could not persist state", map[string]interface{}{"error": err.Error()})

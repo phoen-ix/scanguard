@@ -36,7 +36,7 @@ func TestLadderSurvivesTheJanitorWhileBanned(t *testing.T) {
 		return 720 * time.Hour
 	}
 	// tick() derives idle as max(decay, 1h), which is decay here.
-	tick := func(at time.Time) { c.sweep(at, decay, decay) }
+	tick := func(at time.Time) { c.sweep(at, decay, decay, time.Minute, 0) }
 
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	if got, _ := c.recordOffence(key, now, decay, ladder); got != 1 {
@@ -86,7 +86,7 @@ func TestLadderSurvivesTheJanitorWhileBanned(t *testing.T) {
 	if got, _ := c.recordOffence(key, now, 0, ladder); got != 1 {
 		t.Fatalf("offence after a clean slate recorded as %d, want 1", got)
 	}
-	c.sweep(now.Add(400*24*time.Hour), time.Hour, 0)
+	c.sweep(now.Add(400*24*time.Hour), time.Hour, 0, time.Minute, 0)
 	if got := c.offences(key); got != 1 {
 		t.Errorf("decay is off but the sweep dropped the ladder (position %d)", got)
 	}

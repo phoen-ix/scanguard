@@ -1143,7 +1143,7 @@ var RULE_SCHEMA = [
     { p: "detectors.badPaths.enabled", t: "bool", l: "Enabled" },
     { p: "detectors.badPaths.capacity", t: "int", l: "Distinct paths to trip", h: "At most 128." },
     { p: "detectors.badPaths.leak", t: "text", l: "Leak interval",
-      h: "One remembered path drains per interval, e.g. 10s. Counts DISTINCT paths, so one broken link hammered by a real user never bans them." },
+      h: "One remembered path drains per interval, e.g. 10s. Counts DISTINCT paths, so one broken link hammered by a real user never bans them. A drain rate, not a window: a source probing slower than this never trips, so a longer interval catches slower scanners, and also bans a client that fails that many paths over hours." },
     { p: "detectors.badPaths.statuses", t: "ints", l: "Statuses counted", h: "Comma separated." }
   ]},
   { title: "Brute force", fields: [
@@ -1164,7 +1164,7 @@ var RULE_SCHEMA = [
       h: "Bans a source that cycles through many User-Agent strings. Many real clients behind one address are the false-positive risk: CGNAT, a corporate NAT, a shared IPv6 /64." },
     { p: "detectors.uaRotation.capacity", t: "int", l: "Distinct user-agents to trip" },
     { p: "detectors.uaRotation.leak", t: "text", l: "Leak interval",
-      h: "One remembered user-agent drains per interval, e.g. 60s. A drain rate, not a window: a source sending a new one slower than this never trips." }
+      h: "One remembered user-agent drains per interval, e.g. 60s. A drain rate, not a window: a source sending a new one slower than this never trips. A longer interval catches slower rotation and counts every browser behind one address over the same hours." }
   ]},
   { title: "Payload probes", fields: [
     { p: "detectors.payload.enabled", t: "bool", l: "Enabled",

@@ -243,6 +243,13 @@ func (c *Config) crawlerPolicy() (policy string, declared bool) {
 //
 // Lower it if the routes behind you serve real 404s to real users, where a
 // scanner has to work harder to be distinguishable.
+//
+// Leak is a drain rate, not a window, and it is the setting that decides how
+// slow a scanner may be: one remembered path drains per interval, so a source
+// probing slower than that never accumulates. Capacity 20 at 10s sees nothing
+// slower than six paths a minute; at 10m it sees one every ten minutes, and
+// also bans a client that fails twenty different paths over an afternoon. The
+// bucket is kept until it has drained, however long the source stays away.
 type BadPathsConfig struct {
 	Enabled  bool   `json:"enabled,omitempty"`
 	Capacity int    `json:"capacity,omitempty"`
