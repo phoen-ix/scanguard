@@ -46,11 +46,13 @@ type Overrides struct {
 //
 // 2: detectors.uaRotation and enforcement.subnet.
 // 3: detectors.userAgent.crawlerPatterns and enforcement.rejectContentType.
+// 4: detectors.badPaths.perHost.
 //
-// A set one version behind is MIGRATED rather than refused when the fields
+// A set from an earlier version is MIGRATED rather than refused when the fields
 // added since can be taken from the file configuration, which is exactly what
-// the older build ran with: see applyOverrides. Anything older is refused.
-const overridesVersion = 3
+// the older build ran with: see applyOverrides. Anything older than
+// oldestMigratableVersion is refused.
+const overridesVersion = 4
 
 // oldestMigratableVersion is the oldest saved schema applyOverrides can bring
 // forward.
@@ -212,6 +214,9 @@ func applyOverrides(base *Config, ov *Overrides) (*Config, error) {
 			// Saved before the field existed: keep what the file says, which is
 			// what the build that saved this set was running.
 			out.Detectors.UserAgent.CrawlerPatterns = base.Detectors.UserAgent.CrawlerPatterns
+		}
+		if ov.Version < 4 {
+			out.Detectors.BadPaths.PerHost = base.Detectors.BadPaths.PerHost
 		}
 	}
 	if ov.Allowlist != nil {

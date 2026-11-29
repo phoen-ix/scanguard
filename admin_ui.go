@@ -1144,7 +1144,9 @@ var RULE_SCHEMA = [
     { p: "detectors.badPaths.capacity", t: "int", l: "Distinct paths to trip", h: "At most 128." },
     { p: "detectors.badPaths.leak", t: "text", l: "Leak interval",
       h: "One remembered path drains per interval, e.g. 10s. Counts DISTINCT paths, so one broken link hammered by a real user never bans them. A drain rate, not a window: a source probing slower than this never trips, so a longer interval catches slower scanners, and also bans a client that fails that many paths over hours." },
-    { p: "detectors.badPaths.statuses", t: "ints", l: "Statuses counted", h: "Comma separated." }
+    { p: "detectors.badPaths.statuses", t: "ints", l: "Statuses counted", h: "Comma separated." },
+    { p: "detectors.badPaths.perHost", t: "bool", l: "Count per host",
+      h: "The same failing path on another hostname counts as a new one, which catches a short wordlist tried on every site. A monitor or crawler that fails one path on many of your hosts then counts once per host: allowlist your own monitoring first." }
   ]},
   { title: "Brute force", fields: [
     { p: "detectors.bruteForce.enabled", t: "bool", l: "Enabled" },

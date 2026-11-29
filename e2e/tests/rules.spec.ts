@@ -200,7 +200,8 @@ test('every kind of field in every group round-trips: checkbox, choice, number, 
   }
   await field(page, 'Scanner user-agents', 'Ban requests with no User-Agent').check()
   await field(page, 'Payload probes', 'Scan the request body').check()
-  await expect(page.locator('.rule-row.changed')).toHaveCount(edits.length + 2)
+  await field(page, 'Distinct failing paths', 'Count per host').check()
+  await expect(page.locator('.rule-row.changed')).toHaveCount(edits.length + 3)
   await save(page).click()
   await expect(toast(page)).toHaveText('Rules applied')
   for (const section of ['allowlist', 'detectors', 'enforcement']) {
@@ -212,7 +213,8 @@ test('every kind of field in every group round-trips: checkbox, choice, number, 
   for (const [group, label, , shown] of edits) await expect(field(page, group, label)).toHaveValue(shown)
   await expect(field(page, 'Scanner user-agents', 'Ban requests with no User-Agent')).toBeChecked()
   await expect(field(page, 'Payload probes', 'Scan the request body')).toBeChecked()
-  await expect(page.locator('.rule-row.changed')).toHaveCount(edits.length + 2)
+  await expect(field(page, 'Distinct failing paths', 'Count per host')).toBeChecked()
+  await expect(page.locator('.rule-row.changed')).toHaveCount(edits.length + 3)
   // The read-outs follow, and so does the next rejected request.
   const kv = (term: string) => page.locator('#config dt').filter({ hasText: new RegExp(`^${term}$`) }).locator('xpath=following-sibling::dd[1]')
   await expect(kv('escalation')).toHaveText('2h → permanent')

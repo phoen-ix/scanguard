@@ -1240,6 +1240,29 @@ func settingChecks(build func(map[string]interface{}) (http.Handler, error), tok
 		return written
 	})
 	check("a debounced ban reaches the snapshot", written, "no snapshot holding the ban within 3s")
+
+	// badPaths.perHost: the bucket item is a digest of the host and the path,
+	// built with net.SplitHostPort and strings.ToLower on the request path.
+	h, err = build(map[string]interface{}{
+		"instanceName": "smoke-per-host",
+		"detectors": map[string]interface{}{
+			"signatures": map[string]interface{}{"enabled": false},
+			"badPaths": map[string]interface{}{
+				"enabled": true, "capacity": 3, "leak": "60s", "statuses": []int{404}, "perHost": true,
+			},
+		},
+	})
+	if err != nil {
+		fatal("New rejected the per-host configuration: %v", err)
+	}
+	for _, target := range []string{"http://one.example/missing/same", "http://ONE.example:8080/missing/same", "http://two.example/missing/same"} {
+		do(h, "GET", target, "203.0.113.253:5000", nil)
+	}
+	rec = do(h, "GET", "/", "203.0.113.253:5000", nil)
+	check("one failing path on two hosts, one of them spelled twice, is two items", rec.Code == 200, "got status %d", rec.Code)
+	do(h, "GET", "http://three.example/missing/same", "203.0.113.253:5000", nil)
+	rec = do(h, "GET", "/", "203.0.113.253:5000", nil)
+	check("one failing path on a third host trips a per-host capacity of 3", rec.Code == 403, "got status %d", rec.Code)
 }
 
 // redisPasswordChecks rotates the Redis password on reload. The password is

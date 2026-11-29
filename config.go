@@ -255,6 +255,19 @@ type BadPathsConfig struct {
 	Capacity int    `json:"capacity,omitempty"`
 	Leak     string `json:"leak,omitempty"`
 	Statuses []int  `json:"statuses,omitempty"`
+	// PerHost counts the same failing path on a different Host as a different
+	// path. Off by default.
+	//
+	// A scanner in front of several sites does not need a long wordlist: three
+	// webshell names tried on nineteen hosts are fifty-seven probes and three
+	// distinct paths, and at one deployment the source that sent exactly that
+	// was never banned. With PerHost they are fifty-seven distinct items.
+	//
+	// The cost is a client that fails ONE path on many hosts: a monitor or a
+	// crawler asking each of your sites for a /favicon.ico none of them has
+	// counts once per host, and reaches Capacity on Capacity hosts. Allowlist
+	// your own monitoring before turning this on.
+	PerHost bool `json:"perHost,omitempty"`
 }
 
 // BruteForceConfig counts auth failures against real endpoints.

@@ -2454,3 +2454,84 @@ func TestConsoleScriptKeepsItsInvariants(t *testing.T) {
 		}
 	}
 }
+
+// A scanner in front of several sites needs only a short wordlist: the same
+// three names on three hosts are three distinct paths, and nine probes. With
+// badPaths.perHost they are nine items.
+func TestBadPathsCountPerHostWhenAsked(t *testing.T) {
+	configure := func(perHost bool, capacity int) func(*Config) {
+		return func(c *Config) {
+			c.Detectors.Signatures.Enabled = false
+			c.Detectors.BadPaths = BadPathsConfig{Enabled: true, Capacity: capacity, Leak: "60s", Statuses: []int{404}, PerHost: perHost}
+		}
+	}
+	sweep := func(h http.Handler, remote string) {
+		for _, host := range []string{"a.example", "b.example", "c.example"} {
+			for _, name := range []string{"x", "y", "z"} {
+				send(h, "GET", "http://"+host+"/missing/"+name+".php", remote, nil)
+			}
+		}
+	}
+
+	t.Run("off", func(t *testing.T) {
+		h := build(t, configure(false, 9))
+		sweep(h, "203.0.113.151:1")
+		if got := send(h, "GET", "/", "203.0.113.151:1", nil).Code; got != 200 {
+			t.Errorf("three paths on three hosts returned %d without perHost, want 200: the default changed", got)
+		}
+	})
+	t.Run("on", func(t *testing.T) {
+		h := build(t, configure(true, 9))
+		sweep(h, "203.0.113.152:1")
+		if got := send(h, "GET", "/", "203.0.113.152:1", nil).Code; got != 403 {
+			t.Errorf("three paths on three hosts returned %d with perHost, want 403", got)
+		}
+	})
+	// One site spelled three ways is one site.
+	t.Run("spellings", func(t *testing.T) {
+		h := build(t, configure(true, 3))
+		for _, target := range []string{
+			"http://example.com/missing/a", "http://EXAMPLE.com:8080/missing/a", "http://example.com./missing/a",
+			"http://other.example/missing/a",
+		} {
+			send(h, "GET", target, "203.0.113.153:1", nil)
+		}
+		if got := send(h, "GET", "/", "203.0.113.153:1", nil).Code; got != 200 {
+			t.Fatalf("case, port and trailing dot were counted as three hosts: %d", got)
+		}
+		send(h, "GET", "http://third.example/missing/a", "203.0.113.153:1", nil)
+		if got := send(h, "GET", "/", "203.0.113.153:1", nil).Code; got != 403 {
+			t.Errorf("a third host returned %d, want 403", got)
+		}
+	})
+}
+
+// The bucket remembers a digest of what failed, not the path: a path is as long
+// as the client makes it, and the table would hold capacity-1 of them for every
+// source.
+func TestBadPathBucketRemembersDigests(t *testing.T) {
+	for _, perHost := range []bool{false, true} {
+		perHost := perHost
+		t.Run(fmt.Sprintf("perHost=%v", perHost), func(t *testing.T) {
+			h := build(t, func(c *Config) {
+				c.Detectors.Signatures.Enabled = false
+				c.Detectors.BadPaths.Statuses = []int{404}
+				c.Detectors.BadPaths.PerHost = perHost
+			})
+			rt := registry[t.Name()]
+			send(h, "GET", "/missing/"+strings.Repeat("a", 64<<10), "203.0.113.154:1", nil)
+
+			rt.counters.mu.Lock()
+			defer rt.counters.mu.Unlock()
+			st := rt.counters.tbl[netip.MustParsePrefix("203.0.113.154/32")]
+			if st == nil || len(st.bad.seen) != 1 {
+				t.Fatalf("the failing request was not remembered: %+v", st)
+			}
+			for item := range st.bad.seen {
+				if len(item) != 16 {
+					t.Errorf("the bucket holds a %d-byte item for a 64 KiB path, want a 16-byte digest", len(item))
+				}
+			}
+		})
+	}
+}

@@ -186,6 +186,41 @@ func TestVersion2RuleSetsAreMigrated(t *testing.T) {
 	}
 }
 
+// A rule set saved by the previous build (schema 3) keeps what the file says for
+// the fields added since, here detectors.badPaths.perHost: the blob decodes it
+// as false, and layering that over a file that says true would switch the
+// setting off with no log line.
+func TestVersion3RuleSetsAreMigrated(t *testing.T) {
+	h, rt := consoleHandler(t, func(c *Config) {
+		c.Detectors.BadPaths.PerHost = true
+	})
+	base := rt.baseConfig
+	det := base.Detectors
+	det.BadPaths.PerHost = false // what a v3 blob decodes to
+	det.Honeypots = HoneypotConfig{Enabled: true, Paths: []string{"/v3-trap"}}
+	old := &Overrides{Version: 3, Updated: time.Now().UTC(), Detectors: &det}
+	if err := old.compatible(); err != nil {
+		t.Fatalf("a version-3 set was refused: %v", err)
+	}
+
+	rt.mu.Lock()
+	s, err := rt.rebuildLocked(old)
+	if err == nil {
+		rt.overrides = old
+		rt.applySettings(s)
+	}
+	rt.mu.Unlock()
+	if err != nil {
+		t.Fatalf("a version-3 set did not apply: %v", err)
+	}
+	if got := send(h, "GET", "/v3-trap", "203.0.113.160:1", nil).Code; got != 403 {
+		t.Errorf("the v3 set's own edit did not apply: trap returned %d", got)
+	}
+	if !rt.settings().badPaths.PerHost {
+		t.Error("a v3 set switched off badPaths.perHost, which the file turns on")
+	}
+}
+
 // editableSchemaSignatures records the shape of the console-editable sections
 // for each schema version. When this test fails, a field was added to (or
 // removed from) a section the console saves: bump overridesVersion, teach
@@ -193,6 +228,7 @@ func TestVersion2RuleSetsAreMigrated(t *testing.T) {
 // signature here.
 var editableSchemaSignatures = map[int]string{
 	3: "41f32867869b2b89",
+	4: "a9885b0acbb3ae21",
 }
 
 func TestEditableSchemaChangesBumpTheVersion(t *testing.T) {

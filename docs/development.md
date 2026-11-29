@@ -64,7 +64,8 @@ source check:
 
 The smoke test also reads a snapshot back into a fresh runtime, exercises a
 read-only console, both crawler policies on sibling definitions, the rule
-editor's write path, and refuses three invalid configurations.
+editor's write path, the per-host bad-path bucket, and refuses three invalid
+configurations.
 
 ## Go version and dependencies
 

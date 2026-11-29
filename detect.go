@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -222,10 +224,11 @@ func (rt *runtime) detectRequest(s *settings, crawlers string, req *http.Request
 // These necessarily act one request late: the decision for request N can only be
 // enforced from request N+1 onwards.
 //
-// path is the path the CLIENT sent, captured before the backend ran (see
-// requestFacts): read from req.URL after next returned it would be whatever
-// a StripPrefix or ReplacePath further down the chain left there.
-func (rt *runtime) detectResponse(s *settings, path string, res resolution, status int, now time.Time) *detection {
+// f holds the path and the Host the CLIENT sent, captured before the backend ran
+// (see requestFacts): read from req.URL after next returned, the path would be
+// whatever a StripPrefix or ReplacePath further down the chain left there.
+func (rt *runtime) detectResponse(s *settings, f requestFacts, res resolution, status int, now time.Time) *detection {
+	path := f.path
 	if s.brute.Enabled && s.bruteCodes.has(status) {
 		if s.brutePaths == nil || s.brutePaths.match(path) {
 			if rt.counters.noteAuthFailure(res.key, now, s.brute.Capacity, s.bruteWindow) {
@@ -238,7 +241,7 @@ func (rt *runtime) detectResponse(s *settings, path string, res resolution, stat
 	}
 
 	if s.badPaths.Enabled && s.badPathsCodes.has(status) {
-		if rt.counters.noteBadPath(res.key, path, now, s.badPaths.Capacity, s.badPathsLeak) {
+		if rt.counters.noteBadPath(res.key, badPathItem(s.badPaths.PerHost, f.host, path), now, s.badPaths.Capacity, s.badPathsLeak) {
 			return &detection{
 				detector: detectorBadPaths,
 				rule:     fmt.Sprintf("%d distinct failing paths (leak %s)", s.badPaths.Capacity, formatDuration(s.badPathsLeak)),
@@ -247,6 +250,29 @@ func (rt *runtime) detectResponse(s *settings, path string, res resolution, stat
 	}
 
 	return nil
+}
+
+// badPathItem is what the bad-path bucket remembers for one failing request: a
+// digest of the path, or of the host and the path when the bucket counts per
+// host.
+//
+// A digest, like the user-agent bucket's. The bucket used to remember the path
+// itself, and a path is as long as the client cares to make it: up to capacity-1
+// of them per source, for every source in the table, held until the bucket
+// drained. That is memory a scanner could fill at will with nothing but 404s.
+//
+// The host is lower-cased and loses its port and trailing dot, so that one site
+// spelled three ways is still one site. A client can name any host it likes on
+// a catch-all router, but the bucket it fills by doing so is its own.
+func badPathItem(perHost bool, host, path string) string {
+	if !perHost {
+		return hashOf([]byte(path))
+	}
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	host = strings.TrimSuffix(strings.ToLower(host), ".")
+	return hashOf([]byte(host + "\x00" + path))
 }
 
 // unescapeLenient percent-decodes a query string the way a permissive backend

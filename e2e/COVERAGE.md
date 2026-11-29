@@ -189,7 +189,7 @@ reads the routes from `serveAdmin`'s switch.
 | traffic from a trusted proxy (the host, through the Docker bridge) is exempt | ✅ `tiles.spec.ts › each list says what it holds` |
 | scanner user-agent | ❌ (c) `examples/scanner-sim.sh` "Scanner user-agent"; `TestDefaultUserAgentsAvoidLegitimateClients` |
 | injection payload in the query string | ❌ (c) `examples/scanner-sim.sh` "Injection payload in the query string"; `TestPayloadDecodedScanSurvivesAMalformedEscape` |
-| distinct-404 flood | ❌ (c) `examples/scanner-sim.sh` "Distinct 404 flood"; `TestBadPathBucketTripsAtCapacity`, `TestBadPathBucketLeaks` |
+| distinct-404 flood | ❌ (c) `examples/scanner-sim.sh` "Distinct 404 flood"; `TestBadPathBucketTripsAtCapacity`, `TestBadPathBucketLeaks`; per host (opt-in, off in the harness) by `TestBadPathsCountPerHostWhenAsked` and under the interpreter by `tools/yaegi-smoke` |
 | brute force (repeated 401/403) | ❌ (c) `TestResponseStatusDetectorBansOneRequestLate`, `TestAuthFailureWindow` (the harness's nginx answers no 401s) |
 | rate abuse | ❌ (c) `TestRateBucket` |
 | user-agent rotation (opt-in, off in the harness) | ❌ (c) `TestUserAgentBucket`, `TestUARotationBansACyclingSource`; under the interpreter by `tools/yaegi-smoke` |

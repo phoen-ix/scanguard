@@ -325,7 +325,7 @@ func (h *handler) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 		h.next.ServeHTTP(obs, req)
 
 		// facts, not req: the chain below may have rewritten the request by now.
-		if det := h.rt.detectResponse(s, facts.path, res, obs.status, time.Now()); det != nil {
+		if det := h.rt.detectResponse(s, facts, res, obs.status, time.Now()); det != nil {
 			// The response is already on its way to the client, so this ban takes
 			// effect from the source's next request. That is inherent to any
 			// status-based detector, not something to work around.

@@ -620,3 +620,30 @@ func TestUARotationAndSubnetAreEditable(t *testing.T) {
 		t.Errorf("range escalation did not take effect, got %d", got)
 	}
 }
+
+// badPaths.perHost is saved and applied from the editor like the rest of its
+// group.
+func TestBadPathsPerHostIsEditable(t *testing.T) {
+	h, rt := consoleHandler(t, nil)
+
+	edit := editableOf(t, fetchRules(t, h), "effective")
+	if edit.Detectors.BadPaths.PerHost {
+		t.Fatal("perHost is on by default")
+	}
+	edit.Detectors.BadPaths = BadPathsConfig{Enabled: true, Capacity: 2, Leak: "60s", Statuses: []int{404}, PerHost: true}
+	if rec := ruleRequest(t, h, http.MethodPut, edit); rec.Code != http.StatusOK {
+		t.Fatalf("PUT rules returned %d: %s", rec.Code, rec.Body.String())
+	}
+	if !rt.settings().badPaths.PerHost {
+		t.Fatal("the saved edit did not reach the running configuration")
+	}
+	if got := editableOf(t, fetchRules(t, h), "effective"); !got.Detectors.BadPaths.PerHost {
+		t.Error("the editor does not read back what it saved")
+	}
+
+	send(h, "GET", "http://a.example/missing/same", "203.0.113.161:1", nil)
+	send(h, "GET", "http://b.example/missing/same", "203.0.113.161:1", nil)
+	if got := send(h, "GET", "/", "203.0.113.161:1", nil).Code; got != 403 {
+		t.Errorf("one path on two hosts returned %d at capacity 2, want 403", got)
+	}
+}

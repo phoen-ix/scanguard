@@ -37,7 +37,7 @@ experimental:
 | | |
 |---|---|
 | **Signature probes** | 110 curated paths that only a scanner asks for. Blocked before the request reaches your backend. |
-| **Distinct-404 floods** | A leaky bucket over *distinct* failing paths — so a scanner walking a wordlist is caught, and a real user hammering one broken link never is. `leak` is a drain rate, not a window: a source probing slower than one path per interval never trips, so it is the setting that decides how slow a scanner may be. |
+| **Distinct-404 floods** | A leaky bucket over *distinct* failing paths — so a scanner walking a wordlist is caught, and a real user hammering one broken link never is. `leak` is a drain rate, not a window: a source probing slower than one path per interval never trips, so it is the setting that decides how slow a scanner may be. Opt-in `perHost` counts the same path on another hostname as a new one: three webshell names tried on nineteen sites are three distinct paths without it. |
 | **Honeypots** | Paths you invent that no legitimate client could know. One hit, instant ban, effectively zero false positives. |
 | **Scanner user-agents** | nikto, sqlmap, nuclei, masscan, zgrab and friends. Generic clients like `curl` and `python-requests` are deliberately *not* in the defaults. |
 | **User-agent rotation** | Opt-in (`detectors.uaRotation`): a leaky bucket over the *distinct* user-agents of one source. In 15 days of production traffic 133 banned scanners used six or more within 60s; real Googlebot peaked at five. Risk: many real users behind one address (CGNAT, corporate NAT, a shared IPv6 /64). |
@@ -393,7 +393,8 @@ detectors:
   userAgent:   { enabled: true,  useDefaults: true, patterns: [], banEmptyUA: false,
                  crawlers: ignore,    # ignore | ban | block | exempt — settable per router
                  crawlerPatterns: [] }   # your own crawlers, added to the 12 built-ins
-  badPaths:    { enabled: true,  capacity: 20, leak: 10s, statuses: [400,401,403,404,405,501] }   # capacity at most 128
+  badPaths:    { enabled: true,  capacity: 20, leak: 10s, statuses: [400,401,403,404,405,501],
+                 perHost: false }   # capacity at most 128; perHost: the same path on another Host counts again
   bruteForce:  { enabled: false, capacity: 5, window: 60s, statuses: [401,403], paths: [] }
   rateAbuse:   { enabled: false, rps: 50, burst: 100 }
   uaRotation:  { enabled: false, capacity: 8, leak: 60s }   # distinct user-agents per source; capacity 2-128, leak > 0
