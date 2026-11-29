@@ -2535,3 +2535,23 @@ func TestBadPathBucketRemembersDigests(t *testing.T) {
 		})
 	}
 }
+
+// A stale browser is banned on its first request, as a user-agent detection
+// that names the pattern.
+func TestStaleBrowserIsBannedAsAUserAgentDetection(t *testing.T) {
+	h := build(t, func(c *Config) { c.Detectors.UserAgent.StaleBrowsers = true })
+	rt := registry[t.Name()]
+
+	ua := map[string]string{"User-Agent": "Mozilla/4.0 (compatible; MSIE 6.0; Windows NT 5.1; SV1)"}
+	if got := send(h, "GET", "/", "203.0.113.170:1", ua).Code; got != 403 {
+		t.Fatalf("a stale browser returned %d, want 403", got)
+	}
+	bans := rt.store().list(time.Now())
+	if len(bans) != 1 || bans[0].Detector != detectorUserAgent || bans[0].Rule != defaultStaleBrowsers[0] {
+		t.Errorf("bans = %+v, want one user-agent ban naming %q", bans, defaultStaleBrowsers[0])
+	}
+	modern := map[string]string{"User-Agent": "Mozilla/5.0 (X11; Linux x86_64; rv:121.0) Gecko/20100101 Firefox/121.0"}
+	if got := send(h, "GET", "/", "203.0.113.171:1", modern).Code; got != 200 {
+		t.Errorf("a current browser returned %d, want 200", got)
+	}
+}

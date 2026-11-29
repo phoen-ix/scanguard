@@ -1132,6 +1132,8 @@ var RULE_SCHEMA = [
       h: "The most expensive detector. Turning it off recovers most of the throughput." },
     { p: "detectors.userAgent.useDefaults", t: "bool", l: "Include built-in patterns" },
     { p: "detectors.userAgent.banEmptyUA", t: "bool", l: "Ban requests with no User-Agent" },
+    { p: "detectors.userAgent.staleBrowsers", t: "bool", l: "Ban browsers that predate TLS 1.2",
+      h: "Internet Explorer up to 8 on Windows up to Vista, the AOL client, and the U token that desktop browsers dropped in 2011. Over HTTPS such a header is forged: it is what a tool sends when it picks its user-agent from an old list. Leave it off if you serve plain HTTP to retro browsers, or have an integration with a user-agent hard-coded long ago." },
     { p: "detectors.userAgent.patterns", t: "lines", l: "Extra patterns" },
     { p: "detectors.userAgent.crawlers", t: "select", l: "SEO crawlers",
       opts: ["ignore", "ban", "block", "exempt"],

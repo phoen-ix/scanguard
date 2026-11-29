@@ -163,6 +163,11 @@ type UserAgentConfig struct {
 	UseDefaults bool     `json:"useDefaults,omitempty"`
 	Patterns    []string `json:"patterns,omitempty"`
 	BanEmptyUA  bool     `json:"banEmptyUA,omitempty"`
+	// StaleBrowsers adds defaultStaleBrowsers to the patterns: browsers that
+	// predate TLS 1.2 and so cannot be what an HTTPS request claims to come
+	// from. Off by default, and independent of UseDefaults. See the list for
+	// what it catches and for the two kinds of real client that send one.
+	StaleBrowsers bool `json:"staleBrowsers,omitempty"`
 	// CrawlerPatterns extends defaultCrawlers with your own (regular
 	// expressions, case-insensitive) — GPTBot, ClaudeBot, whatever you want the
 	// crawler policy below to cover. They behave exactly like the built-ins under
@@ -1038,6 +1043,11 @@ func (c *Config) parseDetectors(s *settings) error {
 	uaPatterns := d.UserAgent.Patterns
 	if d.UserAgent.UseDefaults {
 		uaPatterns = append(append([]string{}, defaultUserAgents...), uaPatterns...)
+	}
+	if d.UserAgent.StaleBrowsers {
+		// After the operator's own patterns, and into a fresh slice: uaPatterns
+		// may still be the configuration's own.
+		uaPatterns = append(append([]string{}, uaPatterns...), defaultStaleBrowsers...)
 	}
 	if s.uaMatcher, err = newMatcher("detectors.userAgent.patterns", uaPatterns); err != nil {
 		return err

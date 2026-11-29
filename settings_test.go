@@ -187,16 +187,19 @@ func TestVersion2RuleSetsAreMigrated(t *testing.T) {
 }
 
 // A rule set saved by the previous build (schema 3) keeps what the file says for
-// the fields added since, here detectors.badPaths.perHost: the blob decodes it
-// as false, and layering that over a file that says true would switch the
-// setting off with no log line.
+// the fields added since, detectors.badPaths.perHost and
+// detectors.userAgent.staleBrowsers: the blob decodes them as false, and
+// layering that over a file that says true would switch them off with no log
+// line.
 func TestVersion3RuleSetsAreMigrated(t *testing.T) {
 	h, rt := consoleHandler(t, func(c *Config) {
 		c.Detectors.BadPaths.PerHost = true
+		c.Detectors.UserAgent.StaleBrowsers = true
 	})
 	base := rt.baseConfig
 	det := base.Detectors
 	det.BadPaths.PerHost = false // what a v3 blob decodes to
+	det.UserAgent.StaleBrowsers = false
 	det.Honeypots = HoneypotConfig{Enabled: true, Paths: []string{"/v3-trap"}}
 	old := &Overrides{Version: 3, Updated: time.Now().UTC(), Detectors: &det}
 	if err := old.compatible(); err != nil {
@@ -219,6 +222,10 @@ func TestVersion3RuleSetsAreMigrated(t *testing.T) {
 	if !rt.settings().badPaths.PerHost {
 		t.Error("a v3 set switched off badPaths.perHost, which the file turns on")
 	}
+	stale := map[string]string{"User-Agent": "Mozilla/4.0 (compatible; MSIE 6.0; Windows NT 5.1)"}
+	if got := send(h, "GET", "/", "203.0.113.162:1", stale).Code; got != 403 {
+		t.Errorf("a v3 set switched off userAgent.staleBrowsers, which the file turns on: %d", got)
+	}
 }
 
 // editableSchemaSignatures records the shape of the console-editable sections
@@ -228,7 +235,7 @@ func TestVersion3RuleSetsAreMigrated(t *testing.T) {
 // signature here.
 var editableSchemaSignatures = map[int]string{
 	3: "41f32867869b2b89",
-	4: "a9885b0acbb3ae21",
+	4: "f0fc5359f75254aa",
 }
 
 func TestEditableSchemaChangesBumpTheVersion(t *testing.T) {

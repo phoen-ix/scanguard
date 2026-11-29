@@ -1083,13 +1083,17 @@ func roundTwoChecks(build func(map[string]interface{}) (http.Handler, error), to
 	// An empty user-agent, when that is configured to be a detection.
 	emptyUA := mustBuild("empty user-agent", base("smoke-emptyua", map[string]interface{}{
 		"detectors": map[string]interface{}{
-			"userAgent": map[string]interface{}{"enabled": true, "useDefaults": true, "banEmptyUA": true},
+			"userAgent": map[string]interface{}{"enabled": true, "useDefaults": true, "banEmptyUA": true, "staleBrowsers": true},
 		},
 	}))
 	rec = do(emptyUA, "GET", "/", "203.0.113.210:5000", nil)
 	check("a request with no user-agent is banned when banEmptyUA is on", rec.Code == 403, "got status %d", rec.Code)
 	rec = do(emptyUA, "GET", "/", "203.0.113.211:5000", map[string]string{"User-Agent": "Mozilla/5.0 (X11; Linux) Firefox/128.0"})
 	check("a request with a user-agent is served", rec.Code == 200, "got status %d", rec.Code)
+	rec = do(emptyUA, "GET", "/", "203.0.113.212:5000", map[string]string{"User-Agent": "Mozilla/4.0 (compatible; MSIE 6.0; Windows NT 5.1; SV1)"})
+	check("a browser that predates TLS 1.2 is banned when staleBrowsers is on", rec.Code == 403, "got status %d", rec.Code)
+	rec = do(emptyUA, "GET", "/", "203.0.113.213:5000", map[string]string{"User-Agent": "Dalvik/2.1.0 (Linux; U; Android 14; Pixel 8)"})
+	check("the U token on Android is not a stale browser", rec.Code == 200, "got status %d", rec.Code)
 
 	// Signature exclusions, the user-agent and path allowlists, brute-force paths.
 	rules := mustBuild("exclusions and allowlists", base("smoke-rules", map[string]interface{}{

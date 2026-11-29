@@ -39,7 +39,7 @@ experimental:
 | **Signature probes** | 110 curated paths that only a scanner asks for. Blocked before the request reaches your backend. |
 | **Distinct-404 floods** | A leaky bucket over *distinct* failing paths — so a scanner walking a wordlist is caught, and a real user hammering one broken link never is. `leak` is a drain rate, not a window: a source probing slower than one path per interval never trips, so it is the setting that decides how slow a scanner may be. Opt-in `perHost` counts the same path on another hostname as a new one: three webshell names tried on nineteen sites are three distinct paths without it. |
 | **Honeypots** | Paths you invent that no legitimate client could know. One hit, instant ban, effectively zero false positives. |
-| **Scanner user-agents** | nikto, sqlmap, nuclei, masscan, zgrab and friends. Generic clients like `curl` and `python-requests` are deliberately *not* in the defaults. |
+| **Scanner user-agents** | nikto, sqlmap, nuclei, masscan, zgrab and friends. Generic clients like `curl` and `python-requests` are deliberately *not* in the defaults. Opt-in `staleBrowsers` adds browsers that predate TLS 1.2 (IE up to 8 on Windows up to Vista, AOL, the `U` token desktop browsers dropped in 2011): over HTTPS that header is forged, and it is what a credential-stuffing tool with an old user-agent list sends. |
 | **User-agent rotation** | Opt-in (`detectors.uaRotation`): a leaky bucket over the *distinct* user-agents of one source. In 15 days of production traffic 133 banned scanners used six or more within 60s; real Googlebot peaked at five. Risk: many real users behind one address (CGNAT, corporate NAT, a shared IPv6 /64). |
 | **SEO crawlers** | MJ12bot, AhrefsBot, SemrushBot and friends, as their own opt-in switch, since they are not scanners: `detectors.userAgent.crawlers` is `ignore` (default), `ban`, `block` or `exempt`. Search engines are never on the list. **The one setting that can differ per router** — see [Crawlers, per router](#crawlers-per-router). |
 | **Brute force** | Repeated 401/403 from the login endpoints you list in `bruteForce.paths`. With none listed every path counts, which is the bad-paths signal under another label — list them. |
@@ -391,6 +391,7 @@ detectors:
   signatures:  { enabled: true,  useDefaults: true, patterns: [], exclude: [] }
   honeypots:   { enabled: true,  paths: [] }
   userAgent:   { enabled: true,  useDefaults: true, patterns: [], banEmptyUA: false,
+                 staleBrowsers: false,   # also ban browsers that predate TLS 1.2
                  crawlers: ignore,    # ignore | ban | block | exempt — settable per router
                  crawlerPatterns: [] }   # your own crawlers, added to the 12 built-ins
   badPaths:    { enabled: true,  capacity: 20, leak: 10s, statuses: [400,401,403,404,405,501],

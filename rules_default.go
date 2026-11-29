@@ -381,6 +381,38 @@ var defaultUserAgents = []string{
 	`\bresearch-scan\b`,                  // single hit
 }
 
+// defaultStaleBrowsers matches browsers that predate TLS 1.2. It is used only
+// when detectors.userAgent.staleBrowsers is on.
+//
+// None of these could complete the handshake of an HTTPS site today, so over
+// HTTPS the header is forged: it comes from a tool that picks a string from an
+// old list. At one deployment 229 addresses in 26 /24s visited a login page
+// 1.4 times a day each for two weeks, a different one of these strings per
+// visit, and posted credentials on some of them. That was 21,500 requests,
+// half the site's traffic, and no detector fired: one visit is four requests
+// that all succeed, and no address came back often enough to fill a counter.
+// These patterns matched 95% of the campaign's requests and every one of its
+// addresses, and three other requests on nine real services in the same 14 days.
+//
+// Opt-in, because two kinds of legitimate client do send them: a retro browser
+// on a plain-HTTP site, and a script or integration with a user-agent somebody
+// hard-coded in 2008.
+var defaultStaleBrowsers = []string{
+	// Internet Explorer up to 8 on Windows up to Vista, whose TLS stack ends at
+	// 1.0. The operating system is part of the pattern on purpose: IE 11 in
+	// compatibility view, and the Windows components built on it, send "MSIE 7.0"
+	// from Windows NT 6.1 and later, and those are real.
+	`\bmsie [1-8]\.\d+[a-z]?;[^)]*\bwindows (?:nt (?:5\.|6\.0)|9[58])`,
+	// The AOL client, discontinued, in both spellings of its token.
+	`\b(?:aol|america online browser) \d`,
+	// The "U" encryption-strength token on a desktop platform. Firefox dropped it
+	// in version 4, Chrome in 11 and Safari in 5.1, all in 2011. Android is
+	// absent on purpose: its WebView and the applications built on it still send
+	// "Linux; U; Android". So is ARM Linux, which is the Kindle's browser.
+	`\((?:windows|macintosh|beos); u;`,
+	`\(x11; u; linux(?:;| i\d86| x86_64)`,
+}
+
 // defaultCrawlers matches commercial SEO and backlink crawlers: bots that obey
 // robots.txt and identify themselves honestly, but that many operators still do
 // not want walking their site. They are NOT scanners, and detectors.userAgent

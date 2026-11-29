@@ -46,7 +46,7 @@ type Overrides struct {
 //
 // 2: detectors.uaRotation and enforcement.subnet.
 // 3: detectors.userAgent.crawlerPatterns and enforcement.rejectContentType.
-// 4: detectors.badPaths.perHost.
+// 4: detectors.badPaths.perHost and detectors.userAgent.staleBrowsers.
 //
 // A set from an earlier version is MIGRATED rather than refused when the fields
 // added since can be taken from the file configuration, which is exactly what
@@ -217,6 +217,7 @@ func applyOverrides(base *Config, ov *Overrides) (*Config, error) {
 		}
 		if ov.Version < 4 {
 			out.Detectors.BadPaths.PerHost = base.Detectors.BadPaths.PerHost
+			out.Detectors.UserAgent.StaleBrowsers = base.Detectors.UserAgent.StaleBrowsers
 		}
 	}
 	if ov.Allowlist != nil {

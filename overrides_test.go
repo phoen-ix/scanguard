@@ -647,3 +647,24 @@ func TestBadPathsPerHostIsEditable(t *testing.T) {
 		t.Errorf("one path on two hosts returned %d at capacity 2, want 403", got)
 	}
 }
+
+// userAgent.staleBrowsers is saved and applied from the editor.
+func TestStaleBrowsersIsEditable(t *testing.T) {
+	h, _ := consoleHandler(t, nil)
+	stale := map[string]string{"User-Agent": "Mozilla/5.0 (Windows; U; Windows NT 5.1; en-US; rv:1.8.1) Gecko/20061010 Firefox/2.0"}
+
+	if got := send(h, "GET", "/", "203.0.113.163:1", stale).Code; got != 200 {
+		t.Fatalf("a stale browser returned %d before the setting was turned on, want 200", got)
+	}
+	edit := editableOf(t, fetchRules(t, h), "effective")
+	if edit.Detectors.UserAgent.StaleBrowsers {
+		t.Fatal("staleBrowsers is on by default")
+	}
+	edit.Detectors.UserAgent.StaleBrowsers = true
+	if rec := ruleRequest(t, h, http.MethodPut, edit); rec.Code != http.StatusOK {
+		t.Fatalf("PUT rules returned %d: %s", rec.Code, rec.Body.String())
+	}
+	if got := send(h, "GET", "/", "203.0.113.164:1", stale).Code; got != 403 {
+		t.Errorf("a stale browser returned %d after the setting was saved, want 403", got)
+	}
+}

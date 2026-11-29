@@ -384,7 +384,7 @@ func TestDefaultRulesCompile(t *testing.T) {
 // person who edits it. Escapes such as \S and \B are upper case by design.
 func TestDefaultRulesAreLowerCase(t *testing.T) {
 	escape := regexp.MustCompile(`\\.`)
-	for _, list := range [][]string{defaultSignatures, defaultUserAgents, defaultCrawlers, defaultPayloadPatterns} {
+	for _, list := range [][]string{defaultSignatures, defaultUserAgents, defaultStaleBrowsers, defaultCrawlers, defaultPayloadPatterns} {
 		for _, p := range list {
 			if bare := escape.ReplaceAllString(p, ""); bare != strings.ToLower(bare) {
 				t.Errorf("default rule %q is not lower case", p)
@@ -625,6 +625,74 @@ func TestConfigFileSignaturesAreCovered(t *testing.T) {
 		if s.sigMatcher.match(path) {
 			t.Errorf("default signatures falsely match %s", path)
 		}
+	}
+}
+
+// detectors.userAgent.staleBrowsers: off unless asked for, and when on it must
+// leave alone everything that still exists. The strings are verbatim from the
+// campaign it was derived from and from current clients.
+func TestStaleBrowsersAreOptIn(t *testing.T) {
+	stale := []string{
+		"Mozilla/4.0 (compatible; MSIE 6.0; Windows NT 5.1; SV1)",
+		"Mozilla/4.0 (compatible; MSIE 6.0b; Windows 98)",
+		"Mozilla/4.0 (compatible; MSIE 7.0; AOL 9.0; Windows NT 5.1; GTB5; .NET CLR 1.1.4322)",
+		"Mozilla/4.0 (compatible; MSIE 6.0; America Online Browser 1.1; Windows NT 5.1)",
+		"Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.0; Trident/4.0; Acoo Browser; SLCC1)",
+		"Mozilla/5.0 (Macintosh; U; PPC Mac OS X Mach-O; en-US; rv:1.7.8) Gecko/20050511 Firefox/1.0.4",
+		"Mozilla/5.0 (Macintosh; U; Intel Mac OS X; en) AppleWebKit/418.9 (KHTML, like Gecko) Safari/419.3",
+		"Mozilla/5.0 (Windows; U; Windows NT 5.1; en-US; rv:1.8.1) Gecko/20061010 Firefox/2.0",
+		"Mozilla/5.0 (X11; U; Linux; nb-NO) AppleWebKit/523.15 (KHTML, like Gecko, Safari/419.3) Arora/0.3",
+		"Mozilla/5.0 (X11; U; Linux i686; en-US; rv:1.8.1.1) Gecko/20061205 Iceweasel/2.0.0.1",
+		"Mozilla/5.0 (BeOS; U; BeOS BePC; en-US; rv:1.8.1.7) Gecko/20070917 BonEcho/2.0.0.7",
+	}
+	real := []string{
+		"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+		"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15",
+		"Mozilla/5.0 (X11; Linux x86_64; rv:121.0) Gecko/20100101 Firefox/121.0",
+		"Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+		"curl/8.5.0",
+		// The U token is alive on Android, and on the Kindle.
+		"Mozilla/5.0 (Linux; U; Android 13; en-us; SM-A546B Build/TP1A.220624.014) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/110.0.0.0 Mobile Safari/537.36",
+		"Dalvik/2.1.0 (Linux; U; Android 14; Pixel 8 Build/UQ1A.240105.004)",
+		"Mozilla/5.0 (X11; U; Linux armv7l like Android; en-us) AppleWebKit/531.2+ (KHTML, like Gecko) Version/5.0 Safari/533.2+ Kindle/3.0+",
+		// IE 11 in compatibility view, and the Windows components built on it.
+		"Mozilla/4.0 (compatible; MSIE 7.0; Windows NT 6.1; WOW64; Trident/7.0; SLCC2; .NET CLR 2.0.50727)",
+		"Mozilla/4.0 (compatible; MSIE 7.0; Windows NT 10.0; Win64; x64; Trident/7.0; .NET4.0C; .NET4.0E; Microsoft Outlook 16.0.5134)",
+		"Mozilla/5.0 (Windows NT 10.0; WOW64; Trident/7.0; rv:11.0) like Gecko",
+		// Old machines running a browser that does speak TLS 1.2.
+		"Mozilla/5.0 (Windows NT 5.1; rv:52.0) Gecko/20100101 Firefox/52.0",
+		"Mozilla/5.0 (Macintosh; PPC Mac OS X 10.4; rv:45.0) Gecko/20100101 Firefox/45.0 TenFourFox/7450",
+	}
+
+	off := mustSettings(t, nil)
+	for _, ua := range stale {
+		if off.uaMatcher.match(ua) {
+			t.Errorf("matched with staleBrowsers off, so it is not opt-in: %q", ua)
+		}
+	}
+
+	on := mustSettings(t, func(c *Config) { c.Detectors.UserAgent.StaleBrowsers = true })
+	for _, ua := range stale {
+		if !on.uaMatcher.match(ua) {
+			t.Errorf("staleBrowsers does not match %q", ua)
+		}
+	}
+	for _, ua := range real {
+		if on.uaMatcher.match(ua) {
+			t.Errorf("staleBrowsers falsely matches a client that exists: %q", ua)
+		}
+	}
+	if !on.uaMatcher.match("sqlmap/1.7") {
+		t.Error("staleBrowsers replaced the built-in patterns instead of adding to them")
+	}
+
+	// Independent of useDefaults: the list alone.
+	alone := mustSettings(t, func(c *Config) {
+		c.Detectors.UserAgent.UseDefaults = false
+		c.Detectors.UserAgent.StaleBrowsers = true
+	})
+	if got := alone.uaMatcher.size(); got != len(defaultStaleBrowsers) {
+		t.Errorf("staleBrowsers without useDefaults compiled %d patterns, want %d", got, len(defaultStaleBrowsers))
 	}
 }
 
