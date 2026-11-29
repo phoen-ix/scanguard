@@ -16,7 +16,7 @@ file against these commands and the marks below):
 grep -oE 'case "/[^"]*"(, "[^"]*")*:' admin.go
 # console: panels, forms, inputs, buttons, filter chips, tiles, rule-editor groups, toasts - 46 items
 grep -oE '<h2[^>]*>[A-Za-z ]+|<(form|button|input)[^>]*id="[a-z-]+"|data-kind="[a-z]*"|^  \["[a-z]+", "[a-z ]+"\]|\{ title: "[^"]+"|toast\("[^"]+' admin_ui.go
-# request-path features - 32 rows: the 9 detectors of the README "What it does" table,
+# request-path features - 33 rows: the 9 detectors of the README "What it does" table,
 # then one row per behaviour the Configuration reference's keys switch on (tuning
 # knobs such as capacities and timeouts fold into their detector's row)
 awk '/^## What it does/{f=1;next} /^## /{f=0} f' README.md | grep -oE '^\| \*\*[^*]+'
@@ -31,7 +31,7 @@ or `Authorization: Bearer`), **read-only operator** (`admin.readOnly`), **SSO us
 `e2e/fixtures/consoles.yml`, added to the running harness for the length of the run;
 two Traefik replicas sharing a Redis come from the overlay `examples/docker-compose.e2e.yml`.
 
-**Totals: 172 items — ✅ 147, ❌ 25** ((a) 2, (c) 23, (d) 0).
+**Totals: 173 items — ✅ 147, ❌ 26** ((a) 2, (c) 24, (d) 0).
 
 Test names are `file › [describe ›] title`.
 
@@ -173,7 +173,7 @@ reads the routes from `serveAdmin`'s switch.
 | Country column (geo lookup) | ❌ (a) needs ip-api.com (external, no simulator in the harness); lookup and caching: `notify_test.go TestGeoLookupIsAsyncAndCached`, `TestGeoDisabledMakesNoCalls` |
 | language switch, theme switch, registration, password reset, 2FA | not counted: the console is English only, follows the OS colour scheme, and has one credential (token or SSO header) |
 
-## Request-path features (32)
+## Request-path features (33)
 
 | Item | Test |
 |---|---|
@@ -194,6 +194,7 @@ reads the routes from `serveAdmin`'s switch.
 | rate abuse | ❌ (c) `TestRateBucket` |
 | user-agent rotation (opt-in, off in the harness) | ❌ (c) `TestUserAgentBucket`, `TestUARotationBansACyclingSource`; under the interpreter by `tools/yaegi-smoke` |
 | SEO crawler policy per router | ❌ (c) `TestCrawler*` (14 tests in `scanguard_test.go`) |
+| counting detectors off per router (`skipCounting`) | ❌ (c) `TestSkipCountingIsPerRouterOnASharedInstance`; under the interpreter by `tools/yaegi-smoke` (the harness has one detection router) |
 | tarpit | ❌ (c) `TestTarpitDelaysRejectedRequests`, `TestTarpitAbortsWhenTheClientDisconnects` |
 | escalation ladder and decay | ❌ (c) `TestEscalationLadderAndDecay`, `TestEscalationClimbsAcrossABanExpiry` |
 | subnet escalation (opt-in): a /24 of banned sources bans the range; unblock lifts it | ✅ `rules.spec.ts › range escalation: three banned sources in one /24 ban the range, and unblock lifts it` |

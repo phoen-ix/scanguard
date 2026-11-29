@@ -42,6 +42,23 @@ type Config struct {
 	// UIMode makes this middleware instance serve ONLY the admin UI. It never calls
 	// next, so attach it to a dedicated router pointing at noop@internal.
 	UIMode bool `json:"uiMode,omitempty"`
+	// SkipCounting turns the COUNTING detectors off for the requests that pass
+	// through this middleware definition, and leaves the rest on.
+	//
+	// It is a property of the router, like the crawler policy: two definitions
+	// share an instanceName, and with it one ban list, and one of them says
+	// skipCounting. Requests through that one are still refused when the source
+	// is banned, and still matched against signatures, honeypots, user-agents
+	// and payloads. They are not counted: no distinct failing paths, no
+	// authentication failures, no user-agent rotation, no request rate.
+	//
+	// The counting detectors key on the source address, and behind some routers
+	// one address is many people: a classroom, an office, a CGNAT. Twenty-five
+	// pupils logging in at the start of a lesson are five failed passwords
+	// within a minute and a dozen user-agents from one address, and the ban that
+	// follows locks out the room. The detectors that judge a single request have
+	// no such problem. Nobody in that room asks for /.env by accident.
+	SkipCounting bool `json:"skipCounting,omitempty"`
 
 	Store       StoreConfig       `json:"store,omitempty"`
 	ClientIP    ClientIPConfig    `json:"clientIP,omitempty"`
@@ -778,6 +795,9 @@ type settings struct {
 	// copied onto the handler at construction time, for the same reason uiMode is:
 	// the shared settings object cannot express a per-middleware decision.
 	adminServeHere bool
+	// skipCounting is THIS definition's own SkipCounting, copied onto the handler
+	// in New for the same reason: it is a per-router decision.
+	skipCounting bool
 	// adminServeShared is the runtime-wide opt-in that restores the old implicit
 	// behaviour: every detection middleware sharing this runtime also answers the
 	// admin prefix, using an admin block it never declared itself. Off by default.
@@ -807,6 +827,7 @@ func (c *Config) parse() (*settings, error) {
 		dryRun:          c.DryRun,
 		observeResponse: c.ObserveResponse,
 		uiMode:          c.UIMode,
+		skipCounting:    c.SkipCounting,
 	}
 	if s.instanceName == "" {
 		s.instanceName = "default"

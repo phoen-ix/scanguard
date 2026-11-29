@@ -228,6 +228,30 @@ crawled:**
 The example config, the trap `block` exists to avoid and the rules for sibling
 definitions: [docs/crawlers.md](docs/crawlers.md).
 
+### Routers whose users share an address
+
+Distinct failing paths, brute force, user-agent rotation and request rate count
+per source address. Behind some routers one address is a classroom, an office or
+a carrier NAT: twenty-five pupils logging in at the start of a lesson are five
+failed passwords in a minute from one address, and the ban locks out the room.
+
+Give that router its own middleware definition on the same `instanceName`, with
+`skipCounting: true`:
+
+```yaml
+scanguard-shared-address:
+  plugin:
+    scanguard:
+      <<: *scanguard          # the same instance and the same settings
+      skipCounting: true
+```
+
+Requests through it are still refused when the source is banned, and still
+matched against signatures, honeypots, user-agents and payloads. They are not
+counted. Like the crawler policy this is read from the definition the request
+went through; the console shows the instance, so Traefik's log says
+`counting detectors are off for this router` when the definition is built.
+
 ### Turn on the console
 
 ```yaml
@@ -359,6 +383,7 @@ retireAfter: 10m             # retire an instance a reload no longer builds, onc
 dryRun: false                # detect and log, never block
 observeResponse: true        # wrap ResponseWriter; needed by badPaths and bruteForce
 uiMode: false                # serve only the console on this router (see "Turn on the console")
+skipCounting: false          # per router: do not count this router's requests (see "Routers whose users share an address")
 
 store:
   backend: memory            # memory | file | redis

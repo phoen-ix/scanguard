@@ -2555,3 +2555,73 @@ func TestStaleBrowserIsBannedAsAUserAgentDetection(t *testing.T) {
 		t.Errorf("a current browser returned %d, want 200", got)
 	}
 }
+
+// skipCounting is per router: one instance, one ban list, and one router whose
+// audience shares an address. Its requests are not counted; they are still
+// matched one by one, and still refused when the source is banned.
+func TestSkipCountingIsPerRouterOnASharedInstance(t *testing.T) {
+	resetRuntime(t.Name())
+	configure := func(c *Config) {
+		c.Detectors.BadPaths = BadPathsConfig{Enabled: true, Capacity: 3, Leak: "60s", Statuses: []int{404}}
+		c.Detectors.BruteForce.Enabled = true
+		c.Detectors.BruteForce.Capacity = 2
+		c.Detectors.BruteForce.Statuses = []int{401}
+		c.Detectors.BruteForce.Paths = []string{"^/login$"}
+		c.Detectors.UARotation = UARotationConfig{Enabled: true, Capacity: 3, Leak: "60s"}
+		c.Detectors.RateAbuse.Enabled = true
+		c.Detectors.RateAbuse.RPS = 1
+		c.Detectors.RateAbuse.Burst = 20
+	}
+	site := buildOn(t, t.Name(), "site@file", configure)
+	classroom := buildOn(t, t.Name(), "classroom@file", func(c *Config) {
+		configure(c)
+		c.SkipCounting = true
+	})
+	ua := func(s string) map[string]string { return map[string]string{"User-Agent": s} }
+
+	// A lesson's worth from one address: failing paths, failed logins, a
+	// different browser at every desk, and more requests than the rate allows.
+	const room = "203.0.113.190:1"
+	for i := 0; i < 6; i++ {
+		send(classroom, "GET", fmt.Sprintf("/missing/%d", i), room, ua("Mozilla/5.0 desk"))
+		send(classroom, "POST", "/login", room, ua("Mozilla/5.0 desk"))
+		send(classroom, "GET", "/", room, ua(fmt.Sprintf("Mozilla/5.0 desk-%d", i)))
+		send(classroom, "GET", "/", room, ua("Mozilla/5.0 desk"))
+	}
+	if got := send(classroom, "GET", "/", room, ua("Mozilla/5.0 desk")).Code; got != 200 {
+		t.Fatalf("the classroom was counted and banned on its own router: %d", got)
+	}
+	// Nothing was counted against it on the instance either: on the counting
+	// router the same address starts from zero.
+	send(site, "GET", "/missing/a", room, ua("Mozilla/5.0 desk"))
+	send(site, "GET", "/missing/b", room, ua("Mozilla/5.0 desk"))
+	if got := send(site, "GET", "/", room, ua("Mozilla/5.0 desk")).Code; got != 200 {
+		t.Errorf("requests through the skipCounting router filled the shared counters: %d", got)
+	}
+
+	// The detectors that judge one request still run there, and the ban is the
+	// instance's.
+	if got := send(classroom, "GET", "/wp-login.php", "203.0.113.191:1", nil).Code; got != 403 {
+		t.Errorf("a signature probe through the skipCounting router returned %d, want 403", got)
+	}
+	if got := send(site, "GET", "/", "203.0.113.191:1", nil).Code; got != 403 {
+		t.Errorf("the ban from the skipCounting router is not enforced on its sibling: %d", got)
+	}
+	// And a ban earned by counting elsewhere is enforced on it.
+	for i := 0; i < 3; i++ {
+		send(site, "GET", fmt.Sprintf("/missing/%d", i), "203.0.113.192:1", nil)
+	}
+	if got := send(classroom, "GET", "/", "203.0.113.192:1", nil).Code; got != 403 {
+		t.Errorf("a source banned on the counting router is served on the skipCounting one: %d", got)
+	}
+}
+
+// Two definitions that differ only in skipCounting are one configuration, like
+// two that differ only in the crawler policy: a reload must not see a change.
+func TestSkipCountingIsLeftOutOfTheConfigFingerprint(t *testing.T) {
+	a, b := CreateConfig(), CreateConfig()
+	b.SkipCounting = true
+	if configFingerprint(a) != configFingerprint(b) {
+		t.Error("skipCounting changes the fingerprint, so siblings that differ in it rebuild the shared settings on every reload")
+	}
+}

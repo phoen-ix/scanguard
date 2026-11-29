@@ -1338,8 +1338,9 @@ func geoFingerprint(s *settings) string {
 // Keep every fingerprint helper's parameter concretely typed for the same reason,
 // and never route one through a shared interface{} helper again.
 //
-// detectors.userAgent.crawlers is EXCLUDED from the hash. It is the one
-// per-router setting (see handler.crawlers), so the intended configuration is two
+// detectors.userAgent.crawlers is EXCLUDED from the hash, and so is
+// skipCounting. They are the per-router settings (see handler.crawlers and
+// handler.skipCounting), so the intended configuration is two
 // middleware definitions sharing an instanceName and differing only in that
 // value. Hashing it would make them look like two different configurations, so
 // every reload would rebuild and republish the shared settings twice — once per
@@ -1359,6 +1360,8 @@ func configFingerprint(c *Config) string {
 	// never mutated here. Same idiom as inheritAdmin, which Yaegi already runs.
 	stripped := *c
 	stripped.Detectors.UserAgent.Crawlers = ""
+	// The other per-router setting, for the same reason.
+	stripped.SkipCounting = false
 	stripped.Store.Redis.Password = ""
 	stripped.Admin.Token = ""
 	stripped.Notify, _ = splitNotifySecrets(c.Notify)

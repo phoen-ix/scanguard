@@ -62,10 +62,19 @@ func New(ctx context.Context, next http.Handler, config *Config, name string) (h
 	// s is this middleware's OWN parsed settings: what acquireRuntime published
 	// may hold a sibling console's admin block instead.
 	h := &handler{
-		next:     next,
-		rt:       rt,
-		uiMode:   s.uiMode,
-		crawlers: s.uaCrawlersDeclared,
+		next:         next,
+		rt:           rt,
+		uiMode:       s.uiMode,
+		crawlers:     s.uaCrawlersDeclared,
+		skipCounting: s.skipCounting,
+	}
+	if h.skipCounting && !h.uiMode {
+		// Said once per build, because nothing else shows it: the console
+		// reports the instance's detectors, and these are off for one router.
+		logInfo(s.instanceName, "counting detectors are off for this router", map[string]interface{}{
+			"router": name,
+			"off":    "badPaths, bruteForce, uaRotation, rateAbuse",
+		})
 	}
 	if s.adminServeHere {
 		h.admin = s
@@ -109,6 +118,9 @@ type handler struct {
 	uiMode   bool
 	admin    *settings
 	crawlers string
+	// skipCounting is this definition's Config.SkipCounting: its requests are
+	// not fed to the per-source counters.
+	skipCounting bool
 }
 
 // requestFacts is what the detectors, the ban record, the event log and the log
@@ -273,7 +285,7 @@ func (h *handler) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	if det := h.rt.detectRequest(s, crawlers, req, res, now); det != nil {
+	if det := h.rt.detectRequest(s, crawlers, !h.skipCounting, req, res, now); det != nil {
 		if det.detector == detectorCrawler && crawlers == crawlersBlock {
 			// Router-local refusal: no ban record, no offence, no escalation, so
 			// nothing about this reaches the other routers on this instance. That
@@ -320,7 +332,7 @@ func (h *handler) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 	// Response observation is opt-in and skipped for protocol upgrades, so a
 	// WebSocket handshake reaches the backend holding the original ResponseWriter
 	// and can still be hijacked.
-	if s.observeResponse && s.needsResponse && !isUpgrade(req) {
+	if s.observeResponse && s.needsResponse && !h.skipCounting && !isUpgrade(req) {
 		obs := newResponseObserver(rw, s.instanceName)
 		h.next.ServeHTTP(obs, req)
 

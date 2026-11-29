@@ -120,7 +120,11 @@ func (s *settings) exemptFor(req *http.Request, res resolution, crawlers string)
 // detectRequest runs the detectors that can decide before the backend is touched.
 // A hit here means the request is never proxied at all, which is the whole point:
 // a probe for /wp-login.php should cost the backend nothing.
-func (rt *runtime) detectRequest(s *settings, crawlers string, req *http.Request, res resolution, now time.Time) *detection {
+//
+// counting is false for a router that set skipCounting: the two detectors here
+// that keep a per-source counter, user-agent rotation and request rate, are
+// skipped for its requests. The ones that judge the request on its own run.
+func (rt *runtime) detectRequest(s *settings, crawlers string, counting bool, req *http.Request, res resolution, now time.Time) *detection {
 	path := req.URL.Path
 
 	// Honeypots first: one map lookup, and a hit is unambiguous. No legitimate
@@ -191,14 +195,14 @@ func (rt *runtime) detectRequest(s *settings, crawlers string, req *http.Request
 	// reported as "user-agent". The header is reduced to a digest first: the set
 	// holds up to maxDistinctPaths entries per source, and a raw header can be
 	// kilobytes long.
-	if s.uaRot.Enabled && rt.counters.noteUserAgent(res.key, hashOf([]byte(req.UserAgent())), now, s.uaRot.Capacity, s.uaRotLeak) {
+	if counting && s.uaRot.Enabled && rt.counters.noteUserAgent(res.key, hashOf([]byte(req.UserAgent())), now, s.uaRot.Capacity, s.uaRotLeak) {
 		return &detection{
 			detector: detectorUARotation,
 			rule:     fmt.Sprintf("%d distinct user-agents (leak %s)", s.uaRot.Capacity, formatDuration(s.uaRotLeak)),
 		}
 	}
 
-	if s.rate.Enabled && rt.counters.noteRequest(res.key, now, s.rate.RPS, s.rate.Burst) {
+	if counting && s.rate.Enabled && rt.counters.noteRequest(res.key, now, s.rate.RPS, s.rate.Burst) {
 		return &detection{
 			detector: detectorRateAbuse,
 			rule:     fmt.Sprintf("more than %d req/s (burst %d)", s.rate.RPS, s.rate.Burst),

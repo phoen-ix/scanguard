@@ -693,6 +693,7 @@ func runChecks(build func(map[string]interface{}) (http.Handler, error),
 	redisPasswordChecks(build, token)
 	secretRotationChecks(build, token)
 	siblingConsoleChecks(buildAs, token)
+	skipCountingChecks(buildAs)
 
 	// A read-only console serves everything and refuses every mutation.
 	ro, err := build(map[string]interface{}{
@@ -746,6 +747,42 @@ func runChecks(build func(map[string]interface{}) (http.Handler, error),
 		},
 	})
 	check("an invalid regular expression is refused", err != nil, "New accepted a broken pattern")
+}
+
+// skipCountingChecks builds two definitions on one instance that differ only in
+// skipCounting, the per-router switch: the handler captures its own value in
+// New, from a struct field the interpreter has to carry through settings.
+func skipCountingChecks(buildAs func(string, map[string]interface{}) (http.Handler, error)) {
+	cfg := func(skip bool) map[string]interface{} {
+		return map[string]interface{}{
+			"instanceName": "smoke-skip-counting",
+			"skipCounting": skip,
+			"store":        map[string]interface{}{"backend": "memory"},
+			"detectors": map[string]interface{}{
+				"uaRotation": map[string]interface{}{"enabled": true, "capacity": 2, "leak": "60s"},
+			},
+		}
+	}
+	site, err := buildAs("site@smoke", cfg(false))
+	if err != nil {
+		fatal("New rejected the counting definition: %v", err)
+	}
+	shared, err := buildAs("shared-address@smoke", cfg(true))
+	if err != nil {
+		fatal("New rejected the skipCounting definition: %v", err)
+	}
+	var rec *httptest.ResponseRecorder
+	for _, ua := range []string{"desk-a/1", "desk-b/1", "desk-c/1"} {
+		rec = do(shared, "GET", "/", "203.0.113.245:5000", map[string]string{"User-Agent": ua})
+	}
+	check("a skipCounting router does not count user-agents", rec.Code == 200, "got status %d", rec.Code)
+	rec = do(shared, "GET", "/wp-login.php", "203.0.113.246:5000", nil)
+	check("a skipCounting router still bans a signature probe", rec.Code == 403, "got status %d", rec.Code)
+	rec = do(site, "GET", "/", "203.0.113.246:5000", nil)
+	check("that ban is enforced on its counting sibling", rec.Code == 403, "got status %d", rec.Code)
+	do(site, "GET", "/", "203.0.113.247:5000", map[string]string{"User-Agent": "agent-a/1"})
+	rec = do(site, "GET", "/", "203.0.113.247:5000", map[string]string{"User-Agent": "agent-b/1"})
+	check("the counting sibling still counts user-agents", rec.Code == 403, "got status %d", rec.Code)
 }
 
 // siblingConsoleChecks builds a token console, a read-only team console and an

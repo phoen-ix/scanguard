@@ -89,6 +89,8 @@ func (o *Overrides) compatible() error {
 //     console edit should not be able to choose.
 //   - observeResponse. It decides whether the ResponseWriter is wrapped, which
 //     is a property of the routes (streaming or not), not a rule.
+//   - skipCounting. A property of one router's audience, read from that
+//     router's own middleware definition; the console edits the instance.
 //   - instanceName, uiMode, enabled. Structural: they decide which runtime this
 //     middleware belongs to and whether it exists at all.
 
