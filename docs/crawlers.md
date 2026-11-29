@@ -71,9 +71,9 @@ checked before the ban list.
 ## Practical notes
 
 - **Siblings sharing an `instanceName` should be identical apart from this one
-  key** and `skipCounting`, the other per-router setting. They publish to one
-  settings object, and any other difference means whichever Traefik builds last
-  wins.
+  key**, `skipCounting` and `observeResponse`, the other per-router settings.
+  They publish to one settings object, and any other difference means whichever
+  Traefik builds last wins.
 - **State the policy on every definition that shares an instance.** One that
   states none inherits the instance-wide value, and which sibling supplies that is
   decided by build order.

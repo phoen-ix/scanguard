@@ -2625,3 +2625,44 @@ func TestSkipCountingIsLeftOutOfTheConfigFingerprint(t *testing.T) {
 		t.Error("skipCounting changes the fingerprint, so siblings that differ in it rebuild the shared settings on every reload")
 	}
 }
+
+// observeResponse is the router's own, as the README has always said: "set
+// observeResponse: false on that route". It was read from the settings the
+// instance shares, so of two definitions on one instance the one built last
+// decided for both.
+func TestObserveResponseIsTheRoutersOwn(t *testing.T) {
+	for _, order := range []string{"streaming built last", "streaming built first"} {
+		order := order
+		t.Run(order, func(t *testing.T) {
+			resetRuntime(t.Name())
+			configure := func(observe bool) func(*Config) {
+				return func(c *Config) {
+					c.Detectors.Signatures.Enabled = false
+					c.Detectors.BadPaths = BadPathsConfig{Enabled: true, Capacity: 3, Leak: "60s", Statuses: []int{404}}
+					c.ObserveResponse = observe
+				}
+			}
+			var site, streaming http.Handler
+			if order == "streaming built last" {
+				site = buildOn(t, t.Name(), "site@file", configure(true))
+				streaming = buildOn(t, t.Name(), "streaming@file", configure(false))
+			} else {
+				streaming = buildOn(t, t.Name(), "streaming@file", configure(false))
+				site = buildOn(t, t.Name(), "site@file", configure(true))
+			}
+
+			for i := 0; i < 5; i++ {
+				send(streaming, "GET", fmt.Sprintf("/missing/%d", i), "203.0.113.195:1", nil)
+			}
+			if got := send(streaming, "GET", "/", "203.0.113.195:1", nil).Code; got != 200 {
+				t.Errorf("the router that said observeResponse: false had its responses observed: %d", got)
+			}
+			for i := 0; i < 3; i++ {
+				send(site, "GET", fmt.Sprintf("/missing/%d", i), "203.0.113.196:1", nil)
+			}
+			if got := send(site, "GET", "/", "203.0.113.196:1", nil).Code; got != 403 {
+				t.Errorf("the router that observes did not ban a 404 flood: %d", got)
+			}
+		})
+	}
+}

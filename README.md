@@ -381,7 +381,7 @@ enabled: true
 instanceName: default        # keys the shared state; instances sharing a name share bans
 retireAfter: 10m             # retire an instance a reload no longer builds, once quiet this long; "0" never
 dryRun: false                # detect and log, never block
-observeResponse: true        # wrap ResponseWriter; needed by badPaths and bruteForce
+observeResponse: true        # per router: wrap ResponseWriter; needed by badPaths and bruteForce
 uiMode: false                # serve only the console on this router (see "Turn on the console")
 skipCounting: false          # per router: do not count this router's requests (see "Routers whose users share an address")
 

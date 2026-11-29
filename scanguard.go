@@ -67,6 +67,7 @@ func New(ctx context.Context, next http.Handler, config *Config, name string) (h
 		uiMode:       s.uiMode,
 		crawlers:     s.uaCrawlersDeclared,
 		skipCounting: s.skipCounting,
+		observe:      s.observeResponse,
 	}
 	if h.skipCounting && !h.uiMode {
 		// Said once per build, because nothing else shows it: the console
@@ -121,6 +122,14 @@ type handler struct {
 	// skipCounting is this definition's Config.SkipCounting: its requests are
 	// not fed to the per-source counters.
 	skipCounting bool
+	// observe is this definition's Config.ObserveResponse. Whether the
+	// ResponseWriter is wrapped is a property of the route, streaming or not,
+	// and the README has always said to set it "on that route". It used to be
+	// read from the settings the instance shares, where the definition Traefik
+	// built last decided for every sibling: a streaming route was wrapped
+	// because its sibling observed, or a site lost its response detectors
+	// because its sibling streamed.
+	observe bool
 }
 
 // requestFacts is what the detectors, the ban record, the event log and the log
@@ -332,7 +341,7 @@ func (h *handler) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 	// Response observation is opt-in and skipped for protocol upgrades, so a
 	// WebSocket handshake reaches the backend holding the original ResponseWriter
 	// and can still be hijacked.
-	if s.observeResponse && s.needsResponse && !h.skipCounting && !isUpgrade(req) {
+	if h.observe && s.needsResponse && !h.skipCounting && !isUpgrade(req) {
 		obs := newResponseObserver(rw, s.instanceName)
 		h.next.ServeHTTP(obs, req)
 
