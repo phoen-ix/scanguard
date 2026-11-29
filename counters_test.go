@@ -498,3 +498,103 @@ func TestCounterCapEvictsBucketStateBeforeLadderPositions(t *testing.T) {
 		t.Errorf("%d records, cap is 10", got)
 	}
 }
+
+// What the snapshot carries as the ladder: a position read back after its ban
+// has ended puts the source on the next rung, and decay still counts from when
+// that ban ended.
+func TestLadderEntriesRoundTrip(t *testing.T) {
+	ladder := func(offence int) time.Duration {
+		if offence == 1 {
+			return time.Hour
+		}
+		return 24 * time.Hour
+	}
+	const decay = 24 * time.Hour
+	t0 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	k := key("203.0.113.90/32")
+
+	c := newCounters(100)
+	c.recordOffence(k, t0, decay, ladder)
+	entries := c.ladderEntries()
+	if len(entries) != 1 || entries[0].Key != "203.0.113.90/32" || entries[0].Offences != 1 ||
+		!entries[0].LastOffence.Equal(t0) || !entries[0].BanUntil.Equal(t0.Add(time.Hour)) {
+		t.Fatalf("ladder entries = %+v", entries)
+	}
+
+	// A restart two hours on: the ban has ended, the rung has not.
+	restarted := newCounters(100)
+	if n := restarted.restoreLadder(entries, t0.Add(2*time.Hour)); n != 1 {
+		t.Fatalf("restored %d positions, want 1", n)
+	}
+	if restarted.banRecorded(k) {
+		t.Error("an ended ban was restored as one that is in the list")
+	}
+	if got, fresh := restarted.recordOffence(k, t0.Add(3*time.Hour), decay, ladder); got != 2 || !fresh {
+		t.Errorf("after the restart the source came back at offence %d (fresh=%v), want 2", got, fresh)
+	}
+
+	decayed := newCounters(100)
+	decayed.restoreLadder(entries, t0.Add(2*time.Hour))
+	if got, _ := decayed.recordOffence(k, t0.Add(time.Hour+2*decay+time.Minute), decay, ladder); got != 1 {
+		t.Errorf("two decay periods after the ban ended the source is at offence %d, want 1", got)
+	}
+}
+
+// restoreLadder is not seed: an entry is usually a ban that has ended, and seed
+// would read its missing expiry as "permanent".
+func TestRestoreLadderDoesNotInventABanWindow(t *testing.T) {
+	ladder := func(int) time.Duration { return time.Hour }
+	t0 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+
+	c := newCounters(100)
+	k := key("203.0.113.91/32")
+	c.restoreLadder([]LadderEntry{{Key: k.String(), Offences: 2, LastOffence: t0}}, t0.Add(time.Minute))
+	if got, fresh := c.recordOffence(k, t0.Add(2*time.Minute), 0, ladder); !fresh || got != 3 {
+		t.Errorf("an entry with no ban window: offence %d fresh=%v, want 3 and fresh", got, fresh)
+	}
+
+	// A rung still in force counts as recorded, which is what lets issueBan
+	// write the ban again when it is missing from the list.
+	running := key("203.0.113.92/32")
+	c.restoreLadder([]LadderEntry{{Key: running.String(), Offences: 3, LastOffence: t0, BanUntil: t0.Add(7 * 24 * time.Hour)}}, t0.Add(time.Hour))
+	if !c.banRecorded(running) {
+		t.Error("a rung still in force was not restored as recorded")
+	}
+	if got, fresh := c.recordOffence(running, t0.Add(2*time.Hour), 0, ladder); fresh || got != 3 {
+		t.Errorf("inside the restored window: offence %d fresh=%v, want 3 and not fresh", got, fresh)
+	}
+
+	// The maximum wins, and what cannot be read is skipped.
+	c.restoreLadder([]LadderEntry{{Key: running.String(), Offences: 1, LastOffence: t0}}, t0.Add(time.Hour))
+	if got := c.offences(running); got != 3 {
+		t.Errorf("a stale entry walked the ladder back to %d", got)
+	}
+	if n := c.restoreLadder([]LadderEntry{{Key: "not-a-prefix", Offences: 2}, {Key: "203.0.113.93/32", Offences: 0}}, t0); n != 0 {
+		t.Errorf("restored %d unreadable or empty positions", n)
+	}
+
+	// The cap holds.
+	small := newCounters(2)
+	var many []LadderEntry
+	for i := 0; i < 5; i++ {
+		many = append(many, LadderEntry{Key: fmt.Sprintf("198.51.100.%d/32", i), Offences: 1, LastOffence: t0})
+	}
+	if n := small.restoreLadder(many, t0); n != 2 || small.size() != 2 {
+		t.Errorf("restored %d positions into %d records at a cap of 2", n, small.size())
+	}
+}
+
+// A dry run's rung is hypothetical and stays out of the snapshot.
+func TestDryRunRungsStayOutOfTheLadder(t *testing.T) {
+	c := newCounters(100)
+	k := key("203.0.113.94/32")
+	c.recordOffence(k, time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), 0, func(int) time.Duration { return time.Hour })
+	c.setDry(k, true)
+	if got := c.ladderEntries(); len(got) != 0 {
+		t.Errorf("a dry-run rung is in the ladder: %+v", got)
+	}
+	c.setDry(k, false)
+	if got := c.ladderEntries(); len(got) != 1 {
+		t.Errorf("a real rung is missing from the ladder: %+v", got)
+	}
+}

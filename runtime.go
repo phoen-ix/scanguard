@@ -732,18 +732,18 @@ func (rt *runtime) geo() *geoCache {
 // seedLadder replays the persisted ban list into the escalation counters, so a
 // restart does not reset every repeat offender to the first rung.
 //
-// KNOWN GAP: it restores only sources whose ban is still LIVE. store.list
-// excludes expired bans and restore() drops them on load, so a source whose ban
-// has expired but whose decay window is still open loses its ladder position
-// across a restart and comes back at rung 1. Measured on a live deployment: all
-// seven "offence N then offence 1 inside the decay window" transitions in a
-// nine-day sample straddled a restart, and none occurred anywhere else in 211
-// hours — so the effect is real, bounded, and only as frequent as restarts are.
+// The ban list covers only sources whose ban is still LIVE: store.list excludes
+// expired bans and restore() drops them on load. A source whose ban has ended
+// but whose decay window is still open has its position in the snapshot's
+// ladder instead (LadderEntry), which the file store reads beside the bans and
+// which is replayed here after them. Before that list existed those sources
+// came back at rung 1: on a live deployment all seven "offence N then offence 1
+// inside the decay window" transitions in a nine-day sample straddled a
+// restart, and none occurred anywhere else in 211 hours.
 //
-// Fixing it means retaining expired bans for `decay` purely so their ladder
-// position can be replayed, which changes what list/sweep/restore mean and how
-// maxEntries eviction counts. That is the most delicate part of this codebase
-// and deserves its own change rather than a corner of one.
+// The ladder is a file-store feature. A memory store has nothing to restart
+// from, and with Redis the ladder stays per replica, like every counter: a
+// replica that restarts still starts from the bans in force.
 func (rt *runtime) seedLadder(store banStore, now time.Time) {
 	seeded := 0
 	for _, b := range store.list(now) {
@@ -759,6 +759,26 @@ func (rt *runtime) seedLadder(store banStore, now time.Time) {
 	if seeded > 0 {
 		logInfo(rt.name, "restored escalation ladder from persisted bans",
 			map[string]interface{}{"sources": seeded})
+	}
+	if fs, ok := store.(*fileStore); ok {
+		if n := rt.counters.restoreLadder(fs.ladderCopy(), now); n > 0 {
+			logInfo(rt.name, "restored escalation ladder positions from the state snapshot",
+				map[string]interface{}{"sources": n})
+		}
+		// Hand the merged view straight back, so the next snapshot does not
+		// write the list as it was read while the counters hold a newer one.
+		fs.setLadder(rt.counters.ladderEntries())
+	}
+}
+
+// syncLadder gives the file store the ladder positions to write with its next
+// snapshot. The janitor calls it once per tick, after the sweep: a position
+// changes when a ban is issued, which is in the ban list and seeds the ladder
+// on its own, and when decay or an operator removes it, which nothing else
+// would ever write down.
+func (rt *runtime) syncLadder() {
+	if fs, ok := rt.store().(*fileStore); ok {
+		fs.setLadder(rt.counters.ladderEntries())
 	}
 }
 
@@ -893,6 +913,7 @@ func (rt *runtime) tick() {
 		uaLeak = s.uaRotLeak
 	}
 	rt.counters.sweep(now, idle, s.decay, badLeak, uaLeak)
+	rt.syncLadder()
 
 	if err := rt.store().flush(); err != nil {
 		logWarn(rt.name, "could not persist state", map[string]interface{}{"error": err.Error()})
@@ -944,6 +965,7 @@ func (rt *runtime) maybeRetire(s *settings, now time.Time) {
 	registryMu.Unlock()
 
 	rt.retired.Store(true)
+	rt.syncLadder()
 	if err := rt.store().flush(); err != nil {
 		logWarn(rt.name, "could not persist state", map[string]interface{}{"error": err.Error()})
 	}
@@ -1006,7 +1028,15 @@ func (rt *runtime) unban(key netip.Prefix, actor string) bool {
 	// an operator who lifts it means it, exactly as for a real one.
 	shadowHad, _ := rt.shadow.delete(key)
 	rt.counters.forget(key)
+	// The ladder position went with the counters, and it has to leave the
+	// snapshot now rather than at the next tick: a restart in between would
+	// bring the rung back, and "Unblock" would have lasted until then. That
+	// holds for a ban that had already expired too, which is the early return.
+	rt.syncLadder()
 	if !existed && !shadowHad {
+		if fs, ok := rt.store().(*fileStore); ok {
+			_ = fs.flush()
+		}
 		return false
 	}
 

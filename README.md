@@ -50,7 +50,9 @@ Every detector is individually switchable, and every threshold is configurable.
 
 - **Escalating bans:** `1h → 24h → 7d → permanent`, dropping a rung when a source behaves.
 - **Persistent** with `store.backend: file` or `redis`: bans and console edits
-  survive a Traefik restart. The default `memory` backend forgets both.
+  survive a Traefik restart. The default `memory` backend forgets both. With
+  `file`, a source also keeps its rung after its ban has ended, so a restart
+  does not hand a repeat offender a first offence.
 - **Notifications:** a webhook, Discord/Slack/ntfy/Gotify, or AbuseIPDB.
 
 ### Range escalation (opt-in)
@@ -549,7 +551,8 @@ Benchmarks and why there is no literal pre-filter: [docs/performance.md](docs/pe
     stream mode works.
   - **Per-source counters stay local by design:** shipping a counter increment to
     Redis on every request would put a network round trip on the hot path to
-    share state nobody needs.
+    share state nobody needs. That includes the ladder position of a ban that
+    has ended: a replica that restarts starts from the bans still in force.
   - **A Redis outage** therefore degrades to per-replica enforcement rather than
     to an outage of its own.
 - **Range escalation counts per replica.** The sources banned inside a range are

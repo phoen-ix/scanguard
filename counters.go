@@ -49,6 +49,10 @@ type sourceState struct {
 	// the same burst that is writing the ban right now (not recorded yet), and a
 	// ban that was written and has since gone missing from the list (recorded).
 	banRecorded bool
+	// dry reports that the last offence was recorded in a dry run. Such a rung
+	// is a hypothetical one, and it is never written to the snapshot: a restart
+	// with enforcement on must not find it there as a real one.
+	dry bool
 
 	// On a RANGE key's record only: the sources inside it banned within
 	// enforcement.subnet.window, and the dry-run mode they were counted in.
@@ -436,6 +440,97 @@ func (c *counters) claimReissue(key netip.Prefix) bool {
 	}
 	st.banRecorded = false
 	return true
+}
+
+// setDry records whether the source's last offence was a dry-run one. issueBan
+// calls it after a fresh offence.
+func (c *counters) setDry(key netip.Prefix, dry bool) {
+	c.mu.Lock()
+	if st, ok := c.tbl[key]; ok {
+		st.dry = dry
+	}
+	c.mu.Unlock()
+}
+
+// ladderEntries returns every ladder position worth writing to the snapshot,
+// sorted by key so that two calls with nothing changed in between compare equal.
+//
+// The lock is held for the copy of the ladder records only, as in recent: this
+// is the lock every request takes. It is the janitor that calls this, once per
+// tick, which is also how often sweep walks the same table.
+func (c *counters) ladderEntries() []LadderEntry {
+	c.mu.Lock()
+	out := make([]LadderEntry, 0, 64)
+	for k, st := range c.tbl {
+		if st.offences <= 0 || st.dry {
+			continue
+		}
+		out = append(out, LadderEntry{
+			Key:         k.String(),
+			Offences:    st.offences,
+			LastOffence: st.lastOffence.UTC(),
+			BanUntil:    st.banUntil.UTC(),
+		})
+	}
+	c.mu.Unlock()
+
+	sort.Slice(out, func(i, j int) bool { return out[i].Key < out[j].Key })
+	return out
+}
+
+// restoreLadder replays ladder positions read from the snapshot and reports how
+// many it took. Like seed it takes the maximum, so it can never walk a live
+// ladder backwards.
+//
+// It is not seed, on purpose. seed restores a ban that is in the list: it
+// treats "no expiry" as permanent and marks the ban as recorded. An entry here
+// is usually a ban that has ENDED, and through seed a missing expiry would
+// become a hundred-year ban window, re-issued as a permanent ban at the
+// source's next probe. Here a missing time stays missing, and the ban counts
+// as recorded only while its window is still running: that is the case
+// issueBan's re-issue path exists for, a rung in force whose ban has gone from
+// the list.
+//
+// Decay is not applied here. The record keeps the times it was written with,
+// and the next offence, or the next sweep, measures from those.
+func (c *counters) restoreLadder(entries []LadderEntry, now time.Time) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	taken := 0
+	for i := range entries {
+		e := entries[i]
+		if e.Offences <= 0 {
+			continue
+		}
+		key, err := netip.ParsePrefix(e.Key)
+		if err != nil {
+			continue
+		}
+		st, known := c.tbl[key]
+		if !known {
+			// The cap holds here too. getLocked would evict to make room, and
+			// what it evicts last are ladder records: the ones just restored.
+			if len(c.tbl) >= c.max {
+				break
+			}
+			st = c.getLocked(key, now)
+		}
+		if e.Offences > st.offences {
+			st.offences = e.Offences
+		}
+		if e.LastOffence.After(st.lastOffence) {
+			st.lastOffence = e.LastOffence
+		}
+		if e.BanUntil.After(st.banUntil) {
+			st.banUntil = e.BanUntil
+		}
+		if st.banUntil.After(now) {
+			st.banRecorded = true
+		}
+		taken++
+	}
+	return taken
 }
 
 // noteManualBan tells the ladder about an operator's ban without advancing it,

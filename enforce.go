@@ -94,6 +94,10 @@ func (b Ban) durationLabel() string {
 // now, or it is in the list already (returned as ban).
 func (rt *runtime) issueBan(s *settings, key netip.Prefix, client string, det *detection, f requestFacts, now time.Time) (ban Ban, issued bool) {
 	offence, fresh := rt.counters.recordOffence(key, now, s.decay, s.banDuration)
+	if fresh {
+		// A dry run's rung is hypothetical, and the snapshot leaves it out.
+		rt.counters.setDry(key, s.dryRun)
+	}
 	if !fresh {
 		// The ladder says this source is still inside its last ban. Two cases.
 		//

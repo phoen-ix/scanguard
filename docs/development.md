@@ -62,7 +62,8 @@ source check:
     after decoding, never in `CreateConfig`. Asserted for `badPaths.statuses`
     and for `enforcement.escalation`.
 
-The smoke test also reads a snapshot back into a fresh runtime, exercises a
+The smoke test also reads a snapshot back into a fresh runtime, with the ladder
+position of a ban that has ended, exercises a
 read-only console, both crawler policies on sibling definitions, the rule
 editor's write path, the per-host bad-path bucket, and refuses three invalid
 configurations.

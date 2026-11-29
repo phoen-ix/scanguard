@@ -21,9 +21,31 @@ type snapshotFile struct {
 	// ignores the field. That two-way compatibility is why the version does not
 	// need bumping for it.
 	Overrides *Overrides `json:"overrides,omitempty"`
+	// Ladder is optional for the same reason. It holds the escalation-ladder
+	// positions, which outlive the bans that earned them: see LadderEntry.
+	Ladder []LadderEntry `json:"ladder,omitempty"`
 }
 
 const snapshotVersion = 1
+
+// LadderEntry is one source's position on the escalation ladder, as written to
+// the snapshot.
+//
+// A ban carries its offence count, and a restart replays the bans still in
+// force into the counters. But a rung is meant to be remembered after its ban
+// has ended, for as long as decay has not worn it down, and an expired ban is
+// not in the list any more. Those sources came back at rung 1 after every
+// restart: at one deployment the same address was banned at "offence 1" twice
+// in five hours, across three restarts of the proxy.
+//
+// So the positions are written out on their own. A named type, because the
+// interpreter mangles anonymous structs on their way through encoding/json.
+type LadderEntry struct {
+	Key         string    `json:"key"`
+	Offences    int       `json:"offences"`
+	LastOffence time.Time `json:"lastOffence"`
+	BanUntil    time.Time `json:"banUntil"`
+}
 
 // fileStore is the memory store plus a JSON snapshot, so bans survive a Traefik
 // restart. Treat the file as a cache rather than a ledger: it is not fsynced.
@@ -49,6 +71,39 @@ type fileStore struct {
 	// outstanding at a time.
 	pendingMu sync.Mutex
 	pending   bool
+
+	// ladder is what the next snapshot writes as the escalation ladder: what
+	// the last snapshot held until the janitor hands over the counters' view
+	// (setLadder). ladderMu guards it.
+	ladderMu sync.Mutex
+	ladder   []LadderEntry
+}
+
+// setLadder replaces the ladder the next snapshot will carry, and marks the
+// store dirty only when it differs from the one it has: the janitor calls this
+// on every tick, and an unchanged ladder must not rewrite the file.
+func (f *fileStore) setLadder(entries []LadderEntry) {
+	f.ladderMu.Lock()
+	same := len(entries) == len(f.ladder)
+	for i := 0; same && i < len(entries); i++ {
+		a, b := entries[i], f.ladder[i]
+		same = a.Key == b.Key && a.Offences == b.Offences &&
+			a.LastOffence.Equal(b.LastOffence) && a.BanUntil.Equal(b.BanUntil)
+	}
+	if !same {
+		f.ladder = entries
+	}
+	f.ladderMu.Unlock()
+	if !same {
+		f.markDirty()
+	}
+}
+
+// ladderCopy returns the ladder as the snapshot last read or will next write it.
+func (f *fileStore) ladderCopy() []LadderEntry {
+	f.ladderMu.Lock()
+	defer f.ladderMu.Unlock()
+	return append([]LadderEntry(nil), f.ladder...)
 }
 
 // scheduleFlush writes the snapshot within delay, folding every change made in
@@ -170,7 +225,21 @@ func (f *fileStore) load() (int, error) {
 		f.overrides = snap.Overrides
 		f.mu.Unlock()
 	}
-	return f.restore(snap.Bans, time.Now()), nil
+	now := time.Now()
+	// A ban that ran out while the process was down is dropped by restore, and
+	// the rung it recorded with it. Keep the rung: that is one more source that
+	// would otherwise come back at offence 1.
+	ladder := append([]LadderEntry(nil), snap.Ladder...)
+	for i := range snap.Bans {
+		b := snap.Bans[i]
+		if b.Offences > 0 && !b.active(now) {
+			ladder = append(ladder, LadderEntry{Key: b.Key, Offences: b.Offences, LastOffence: b.Created, BanUntil: b.Expires})
+		}
+	}
+	f.ladderMu.Lock()
+	f.ladder = ladder
+	f.ladderMu.Unlock()
+	return f.restore(snap.Bans, now), nil
 }
 
 // flush writes the snapshot if anything changed. Callers may invoke it on every
@@ -196,6 +265,7 @@ func (f *fileStore) flush() error {
 		Written:   time.Now().UTC(),
 		Bans:      f.snapshot(),
 		Overrides: f.loadOverrides(),
+		Ladder:    f.ladderCopy(),
 	}
 	buf, err := json.Marshal(snap)
 	if err != nil {

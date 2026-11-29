@@ -1267,6 +1267,35 @@ func settingChecks(build func(map[string]interface{}) (http.Handler, error), tok
 	do(h, "GET", "http://three.example/missing/same", "203.0.113.253:5000", nil)
 	rec = do(h, "GET", "/", "203.0.113.253:5000", nil)
 	check("one failing path on a third host trips a per-host capacity of 3", rec.Code == 403, "got status %d", rec.Code)
+
+	// The ladder position of a ban that has ended, read back from a snapshot:
+	// the source returns on the next rung, and the snapshot written afterwards
+	// still carries a ladder. Both directions go through a slice of a named
+	// struct in encoding/json and a sort over it.
+	ladderPath := stateDir + "/ladder.json"
+	then := time.Now().UTC().Add(-3 * time.Hour)
+	seed := fmt.Sprintf(`{"version":1,"written":%q,"bans":[],"ladder":[{"key":"203.0.113.240/32","offences":2,"lastOffence":%q,"banUntil":%q}]}`,
+		then.Format(time.RFC3339), then.Format(time.RFC3339), then.Add(time.Hour).Format(time.RFC3339))
+	if werr := os.WriteFile(ladderPath, []byte(seed), 0o600); werr != nil {
+		fatal("could not write the ladder snapshot: %v", werr)
+	}
+	h, err = build(map[string]interface{}{
+		"instanceName": "smoke-ladder",
+		"store":        map[string]interface{}{"backend": "file", "path": ladderPath, "flushDebounce": "300ms"},
+	})
+	if err != nil {
+		fatal("New rejected the ladder configuration: %v", err)
+	}
+	do(h, "GET", "/wp-login.php", "203.0.113.240:5000", nil)
+	var snap []byte
+	waitFor(3*time.Second, func() bool {
+		snap, _ = os.ReadFile(ladderPath)
+		return bytes.Contains(snap, []byte(`"offences":3`))
+	})
+	check("a source whose ban had ended returns on the next rung after a restart",
+		bytes.Contains(snap, []byte(`"offences":3`)), "snapshot: %s", truncate(string(snap), 400))
+	check("the snapshot written afterwards carries the ladder",
+		bytes.Contains(snap, []byte(`"ladder":[{"key":"203.0.113.240/32"`)), "snapshot: %s", truncate(string(snap), 400))
 }
 
 // redisPasswordChecks rotates the Redis password on reload. The password is

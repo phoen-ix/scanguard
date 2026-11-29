@@ -5,10 +5,12 @@ package scanguard
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -631,6 +633,191 @@ func TestRewrittenDefaultsKeepTheProbesAndDropTheRoutes(t *testing.T) {
 	} {
 		if s.sigMatcher.match(path) {
 			t.Errorf("default signatures falsely match %s — that is a self-inflicted outage", path)
+		}
+	}
+}
+
+// fileBacked configures an instance on a snapshot in dir with a three-rung
+// ladder, and returns the snapshot's path.
+func fileBacked(dir string) (func(*Config), string) {
+	path := filepath.Join(dir, "state.json")
+	return func(c *Config) {
+		c.Store.Backend = "file"
+		c.Store.Path = path
+		c.Enforcement.Escalation = []string{"1h", "24h", "168h"}
+	}, path
+}
+
+func snapshotText(t *testing.T, path string) string {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// The known gap in seedLadder, closed: a source whose ban has ended keeps its
+// rung across a restart. The ban list cannot carry it, because the ban is gone.
+func TestLadderPositionSurvivesARestartAfterTheBanEnded(t *testing.T) {
+	configure, path := fileBacked(t.TempDir())
+	build(t, configure)
+	rt := registry[t.Name()]
+
+	// An offence three hours ago: its one-hour ban is over, its rung is not.
+	k := netip.MustParsePrefix("203.0.113.180/32")
+	rt.counters.recordOffence(k, time.Now().Add(-3*time.Hour), 24*time.Hour, func(int) time.Duration { return time.Hour })
+	rt.tick()
+	if got := snapshotText(t, path); !strings.Contains(got, `"ladder":[{"key":"203.0.113.180/32","offences":1,`) {
+		t.Fatalf("the janitor did not write the ladder position: %s", got)
+	}
+
+	// A tick with nothing changed does not rewrite the file.
+	past := time.Now().Add(-time.Hour).Truncate(time.Second)
+	if err := os.Chtimes(path, past, past); err != nil {
+		t.Fatal(err)
+	}
+	rt.tick()
+	if st, err := os.Stat(path); err != nil || !st.ModTime().Equal(past) {
+		t.Errorf("a tick with an unchanged ladder rewrote the snapshot (%v)", err)
+	}
+
+	h := build(t, configure) // the restart
+	if got := send(h, "GET", "/wp-login.php", "203.0.113.180:1", nil).Code; got != 403 {
+		t.Fatalf("the probe returned %d, want 403", got)
+	}
+	bans := registry[t.Name()].store().list(time.Now())
+	if len(bans) != 1 || bans[0].Offences != 2 {
+		t.Errorf("after the restart the source was banned as %+v, want offence 2", bans)
+	}
+}
+
+// A ban that ran out while the process was down: restore drops it, and its
+// rung is taken from it instead of being dropped too.
+func TestABanThatExpiredWhileDownKeepsItsRung(t *testing.T) {
+	configure, path := fileBacked(t.TempDir())
+	now := time.Now().UTC()
+	snap := snapshotFile{Version: snapshotVersion, Written: now.Add(-4 * time.Hour), Bans: []Ban{{
+		Key: "203.0.113.181/32", Detector: detectorSignature, Offences: 2,
+		Created: now.Add(-27 * time.Hour), Expires: now.Add(-3 * time.Hour),
+	}}}
+	buf, err := json.Marshal(snap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, buf, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	h := build(t, configure)
+	if got := send(h, "GET", "/wp-login.php", "203.0.113.181:1", nil).Code; got != 403 {
+		t.Fatalf("the probe returned %d, want 403", got)
+	}
+	bans := registry[t.Name()].store().list(time.Now())
+	if len(bans) != 1 || bans[0].Offences != 3 {
+		t.Errorf("the source was banned as %+v, want offence 3", bans)
+	}
+}
+
+// "Unblock" forgets the source, and the snapshot has to forget it at once: a
+// restart before the next tick would otherwise bring the rung back.
+func TestAnUnbanTakesTheRungOutOfTheSnapshot(t *testing.T) {
+	configure, path := fileBacked(t.TempDir())
+	h := build(t, configure)
+	rt := registry[t.Name()]
+
+	send(h, "GET", "/wp-login.php", "203.0.113.182:1", nil)
+	rt.tick()
+	if got := snapshotText(t, path); !strings.Contains(got, `"ladder":[{"key":"203.0.113.182/32"`) {
+		t.Fatalf("the ladder position was not written: %s", got)
+	}
+	if !rt.unban(netip.MustParsePrefix("203.0.113.182/32"), "test") {
+		t.Fatal("the ban could not be lifted")
+	}
+	if got := snapshotText(t, path); strings.Contains(got, "203.0.113.182") {
+		t.Fatalf("the unbanned source is still in the snapshot: %s", got)
+	}
+
+	h = build(t, configure) // the restart
+	send(h, "GET", "/wp-login.php", "203.0.113.182:1", nil)
+	if bans := registry[t.Name()].store().list(time.Now()); len(bans) != 1 || bans[0].Offences != 1 {
+		t.Errorf("after an unban and a restart the source was banned as %+v, want offence 1", bans)
+	}
+
+	// The same for a source whose ban had already ended when it was lifted.
+	ended := netip.MustParsePrefix("203.0.113.183/32")
+	rt = registry[t.Name()]
+	rt.counters.recordOffence(ended, time.Now().Add(-3*time.Hour), 24*time.Hour, func(int) time.Duration { return time.Hour })
+	rt.tick()
+	if got := snapshotText(t, path); !strings.Contains(got, "203.0.113.183") {
+		t.Fatalf("the ended ban's rung was not written: %s", got)
+	}
+	rt.unban(ended, "test")
+	if got := snapshotText(t, path); strings.Contains(got, "203.0.113.183") {
+		t.Errorf("a rung lifted after its ban had ended is still in the snapshot: %s", got)
+	}
+}
+
+// A dry run writes neither its bans nor their rungs.
+func TestDryRunRungsAreNotPersisted(t *testing.T) {
+	configure, path := fileBacked(t.TempDir())
+	h := build(t, func(c *Config) {
+		configure(c)
+		c.DryRun = true
+	})
+	rt := registry[t.Name()]
+
+	if got := send(h, "GET", "/wp-login.php", "203.0.113.184:1", nil).Code; got != 200 {
+		t.Fatalf("the dry run refused the probe: %d", got)
+	}
+	rt.tick()
+	if got := snapshotText(t, path); strings.Contains(got, "203.0.113.184") {
+		t.Errorf("a dry-run rung reached the snapshot: %s", got)
+	}
+}
+
+// Probes, the janitor and unbans at once, for the race detector: the ladder is
+// read under the counters' lock and written under the store's.
+func TestLadderSyncIsSafeUnderTraffic(t *testing.T) {
+	configure, path := fileBacked(t.TempDir())
+	h := build(t, configure)
+	rt := registry[t.Name()]
+
+	var wg sync.WaitGroup
+	for w := 0; w < 4; w++ {
+		wg.Add(1)
+		go func(w int) {
+			defer wg.Done()
+			for i := 0; i < 25; i++ {
+				send(h, "GET", "/wp-login.php", fmt.Sprintf("198.51.100.%d:1", w*25+i), nil)
+			}
+		}(w)
+	}
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 20; i++ {
+			rt.tick()
+			rt.unban(netip.MustParsePrefix(fmt.Sprintf("198.51.100.%d/32", i)), "test")
+		}
+	}()
+	wg.Wait()
+
+	// Once it is quiet, the snapshot holds the ladder the counters hold. Not
+	// one position per ban: an unban that lands between a probe's offence and
+	// its ban leaves a ban whose counters were forgotten, as it always did.
+	rt.tick()
+	var snap snapshotFile
+	if err := json.Unmarshal([]byte(snapshotText(t, path)), &snap); err != nil {
+		t.Fatalf("the snapshot is not readable: %v", err)
+	}
+	want := rt.counters.ladderEntries()
+	if len(snap.Ladder) != len(want) || len(want) == 0 {
+		t.Fatalf("the snapshot holds %d ladder positions, the counters %d", len(snap.Ladder), len(want))
+	}
+	for i := range want {
+		if snap.Ladder[i].Key != want[i].Key || snap.Ladder[i].Offences != want[i].Offences {
+			t.Errorf("position %d: snapshot %+v, counters %+v", i, snap.Ladder[i], want[i])
 		}
 	}
 }
