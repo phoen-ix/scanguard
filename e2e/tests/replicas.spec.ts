@@ -2,9 +2,9 @@ import { type APIRequestContext, type Page } from '@playwright/test'
 
 import { REPLICA_A as A, REPLICA_B as B, REPLICA_TOKEN as TOKEN, banRow, banViaForm, expect, test, toast, uniqueIp } from './helpers'
 
-/* Two Traefik replicas sharing one Redis (examples/docker-compose.e2e.yml,
+/* Two Traefik replicas sharing one Valkey (examples/docker-compose.e2e.yml,
  * e2e/fixtures/replicas/): what one replica's console or detector does, the
- * other enforces after its next refresh from Redis - every 30 s. */
+ * other enforces after its next refresh from Valkey - every 30 s. */
 
 const SYNC = { timeout: 45_000, intervals: [1_000] }
 

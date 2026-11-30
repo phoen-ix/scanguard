@@ -86,7 +86,7 @@ Anything that starts Docker goes through `~/repos/.fleet/scripts/slot heavy scan
   SSO and orphan consoles come from `e2e/fixtures/consoles.yml`, which
   global-setup copies into `examples/dynamic/zz-e2e-consoles.yml` (gitignored)
   for the run. `scripts/e2e.sh` adds the overlay `examples/docker-compose.e2e.yml`:
-  Redis plus two Traefik replicas on 8801/9901 and 8802/9902. Under `CI` a test
+  Valkey plus two Traefik replicas on 8801/9901 and 8802/9902. Under `CI` a test
   that passes only on its retry fails the run (`failOnFlakyTests`).
 - Use cases (`e2e/tests/usecases/`, `e2e/COVERAGE.c.md`): one test per hand-over,
   followed to the person who uses it. Operators sign in at the gate in their own

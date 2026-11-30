@@ -29,7 +29,7 @@ or `Authorization: Bearer`), **read-only operator** (`admin.readOnly`), **SSO us
 (`/sso/` with the identity header, `/sso-anon/` without it) and
 "orphan" (no detector shares its `instanceName`) consoles come from
 `e2e/fixtures/consoles.yml`, added to the running harness for the length of the run;
-two Traefik replicas sharing a Redis come from the overlay `examples/docker-compose.e2e.yml`.
+two Traefik replicas sharing a Valkey come from the overlay `examples/docker-compose.e2e.yml`.
 
 **Totals: 173 items — ✅ 147, ❌ 26** ((a) 2, (c) 24, (d) 0).
 

@@ -14,7 +14,7 @@ export const CONSOLES = [
 export const [MAIN, RO, SSO, ORPHAN] = CONSOLES
 export type Console = (typeof CONSOLES)[number]
 
-/* The two Traefik replicas sharing a Redis (examples/docker-compose.e2e.yml). */
+/* The two Traefik replicas sharing a Valkey (examples/docker-compose.e2e.yml). */
 export const REPLICA_TOKEN = 'e2e-redis-token-0123456789' // fixtures/replicas/replicas.yml
 export const REPLICA_A = { site: process.env.E2E_REPLICA_A_SITE ?? 'http://localhost:8801', console: process.env.E2E_REPLICA_A_CONSOLE ?? 'http://localhost:9901' }
 export const REPLICA_B = { site: process.env.E2E_REPLICA_B_SITE ?? 'http://localhost:8802', console: process.env.E2E_REPLICA_B_CONSOLE ?? 'http://localhost:9902' }

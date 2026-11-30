@@ -1,13 +1,18 @@
 # e2e overlay (scripts/e2e.sh adds it): two more Traefik replicas sharing one
-# Redis, for e2e/tests/replicas.spec.ts. Each runs only the files in
+# Valkey, for e2e/tests/replicas.spec.ts. Each runs only the files in
 # e2e/fixtures/ (replicas-traefik.yml, replicas/replicas.yml: instance
 # "e2e-redis" with store.backend redis), so the harness's own Traefik and its
 # file store are untouched. Traefik is pinned like docker-compose.yml's; bump
 # both together.
 services:
-  redis:
-    image: redis:8.12.0-alpine3.23
+  valkey:
+    image: valkey/valkey:9.2.1-alpine3.24
     expose: ["6379"]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   replica-a:
     image: traefik:v3.8.0
@@ -19,7 +24,7 @@ services:
       - ../e2e/fixtures/replicas-traefik.yml:/etc/traefik/traefik.yml:ro
       - ../e2e/fixtures/replicas:/etc/traefik/dynamic:ro
       - ..:/plugins-local/src/github.com/phoen-ix/scanguard:ro
-    depends_on: [site, redis]
+    depends_on: [site, valkey]
 
   replica-b:
     image: traefik:v3.8.0
@@ -28,4 +33,4 @@ services:
       - "${SG_REPLICA_B_WEB:-127.0.0.1:8802}:80"
       - "${SG_REPLICA_B_CONSOLE:-127.0.0.1:9902}:9900"
     volumes: *replica-volumes
-    depends_on: [site, redis]
+    depends_on: [site, valkey]

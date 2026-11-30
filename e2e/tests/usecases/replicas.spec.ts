@@ -18,8 +18,8 @@ import {
   uniqueIp,
 } from './lib'
 
-/* Two Traefik replicas sharing one Redis, an operator at each one's console
- * (COVERAGE.c.md, U4, U5). A replica re-reads Redis every 30 s; what the
+/* Two Traefik replicas sharing one Valkey, an operator at each one's console
+ * (COVERAGE.c.md, U4, U5). A replica re-reads Valkey every 30 s; what the
  * operator at the other one sees is what that replica enforces, so each step
  * waits for their screen, then asks as the client. */
 

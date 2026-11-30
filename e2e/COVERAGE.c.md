@@ -59,8 +59,8 @@ chain that does.
 
 ## Replicas - `replicas.spec.ts`
 
-Two Traefik replicas sharing one Redis, an operator at each console. Each step
-waits for the other operator's screen (a replica re-reads Redis every 30 s),
+Two Traefik replicas sharing one Valkey, an operator at each console. Each step
+waits for the other operator's screen (a replica re-reads Valkey every 30 s),
 then asks as the client: what a replica's console shows is what it enforces.
 
 | # | Hand-over | Before | Followed to | Test | Found |

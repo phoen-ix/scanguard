@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run the console e2e suite (e2e/tests/, e2e/playwright.config.ts): start the
 # examples/ harness plus its e2e overlay (examples/docker-compose.e2e.yml: two
-# Traefik replicas sharing a Redis) under its own compose project, run the
+# Traefik replicas sharing a Valkey) under its own compose project, run the
 # suite against it, and tear everything down again.
 #
 #   scripts/e2e.sh [playwright args...]     e.g. scripts/e2e.sh tests/bans.spec.ts
