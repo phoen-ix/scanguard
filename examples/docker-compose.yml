@@ -16,12 +16,30 @@
 # The plugin source is mounted at the path Traefik's localPlugins loader expects,
 # which is ./plugins-local/src/<module path> relative to Traefik's working
 # directory. The official image sets no WORKDIR, so that is /plugins-local.
+#
+# Every container runs without capabilities except the ones listed with it.
+# None needs NET_BIND_SERVICE for port 80: Docker opens ports below 1024 to
+# every user inside a container (net.ipv4.ip_unprivileged_port_start=0).
+
+name: scanguard
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: '50m'
+    max-file: '3'
 
 services:
   traefik:
     # Pinned deliberately. Yaegi plugins have broken on Traefik PATCH releases
     # before, silently — routes using the plugin simply start returning 404.
     image: traefik:v3.8.0
+    restart: unless-stopped
+    logging: *logging
+    security_opt: ["no-new-privileges:true"]
+    # Runs as root, and everything it touches is root's own: the Docker socket
+    # (root:docker 0660) and the state volume. The plugin tree is world-readable.
+    cap_drop: [ALL]
     command:
       - --configFile=/etc/traefik/traefik.yml
     ports:
@@ -38,45 +56,93 @@ services:
       # degrades to memory only and says so once in the log.
       - scanguard-state:/var/lib/scanguard
     depends_on: [site, whoami, echo, sse, hookrecv]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/ping"] # ping: in traefik.yml
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   # The protected site. nginx rather than whoami, because whoami answers 200 to
   # every path — with no 404s anywhere, the distinct-bad-path detector has nothing
   # to observe and the harness silently proves nothing.
   site:
     image: nginx:1.31.10-alpine3.24
+    restart: unless-stopped
+    logging: *logging
+    security_opt: ["no-new-privileges:true"]
+    # The stock image: a root master that hands its temp directories to the nginx user
+    # and starts the workers as it.
+    cap_drop: [ALL]
+    cap_add:
+      - CHOWN   # chown of the temp directories under /var/cache/nginx
+      - SETGID  # workers run as nginx (uid 101)
+      - SETUID
     expose: ["80"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:80/"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   # Kept for debugging: it echoes exactly which headers reached the backend, which
   # is the fastest way to see what Traefik's forwardedHeaders did to a request.
+  # No healthcheck here or on echo: both images hold nothing but the server
+  # binary, so there is no client inside to probe it with.
   whoami:
     image: traefik/whoami:v1.12.0
+    restart: unless-stopped
+    logging: *logging
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
     expose: ["80"]
 
   # WebSocket echo, for the upgrade half of the streaming gate.
   echo:
     image: jmalloc/echo-server:v0.3.7
+    restart: unless-stopped
+    logging: *logging
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
     expose: ["8080"]
 
   # Webhook sink, so the notification path can be verified end to end: interpreted
   # plugin code spawning a goroutine and making an outbound call out of Traefik.
   hookrecv:
     image: python:3.15.2-alpine3.24
+    restart: unless-stopped
+    logging: *logging
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
     expose: ["8080"]
     ports:
       - "${SG_HOOKS:-127.0.0.1:8899}:8080"
     command: ["python", "/srv/hookrecv.py"]
     volumes:
       - ./hookrecv.py:/srv/hookrecv.py:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/received', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   # Server-Sent Events, for the flush half. Ticks every 400ms; if the middleware
   # has swallowed http.Flusher they all arrive at once at the end instead.
   sse:
     image: python:3.15.2-alpine3.24
+    restart: unless-stopped
+    logging: *logging
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
     expose: ["80"]
     working_dir: /srv
     command: ["python", "/srv/sse.py"]
     volumes:
       - ./sse.py:/srv/sse.py:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:80/', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
 volumes:
   scanguard-state:

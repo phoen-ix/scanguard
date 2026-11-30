@@ -10,6 +10,9 @@ log:
 
 accessLog: {}
 
+# /ping on the traefik entrypoint (:8080), for the compose healthcheck.
+ping: {}
+
 api:
   dashboard: true
   insecure: true # harness only. Never do this on a public host.

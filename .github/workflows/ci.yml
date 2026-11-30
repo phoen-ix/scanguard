@@ -124,7 +124,7 @@ jobs:
     timeout-minutes: 60
     env:
       # Always an explicit compose project name (CLAUDE.md): a bare `docker
-      # compose` names the project after the directory, "examples".
+      # compose` runs as the file's default project, scanguard.
       COMPOSE_PROJECT_NAME: scanguard_e2e
     strategy:
       fail-fast: false
