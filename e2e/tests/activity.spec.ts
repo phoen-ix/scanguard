@@ -27,7 +27,7 @@ test('the kind filter shows one kind at a time', async ({ page, request }) => {
   await expect(chip(page, 'all')).toHaveAttribute('aria-pressed', 'true')
   await expect(mine).toHaveCount(3)
 
-  for (const [name, kind] of [['bans', 'ban'], ['rejects', 'reject'], ['unbans', 'unban']]) {
+  for (const [name, kind] of [['bans', 'ban'], ['rejects', 'reject'], ['unbans', 'unban']] as const) {
     await chip(page, name).click()
     await expect(chip(page, name)).toHaveAttribute('aria-pressed', 'true')
     await expect(chip(page, 'all')).toHaveAttribute('aria-pressed', 'false')

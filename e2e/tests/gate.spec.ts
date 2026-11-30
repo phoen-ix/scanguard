@@ -4,7 +4,7 @@ import { TOKEN, api, banRow, expect, probe, test, uniqueIp } from './helpers'
 
 const stored = (page: import('@playwright/test').Page) => page.evaluate(() => sessionStorage.getItem('scanguard.token'))
 
-for (const [what, value] of [['a wrong token', 'not-the-token-0123456789'], ['an empty token', '']]) {
+for (const [what, value] of [['a wrong token', 'not-the-token-0123456789'], ['an empty token', '']] as const) {
   test(`${what} is refused, counted, and not remembered`, async ({ page, request }) => {
     const before = (await api(request, '/api/state')).stats.authFailures
     await page.goto('/')

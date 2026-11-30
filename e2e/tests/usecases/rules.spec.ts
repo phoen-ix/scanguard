@@ -49,7 +49,7 @@ test('U1 a trap the operator saves refuses the next scanner; reverted, it is an 
 })
 
 test('U7 a save by one operator reloads the other\'s clean editor, and warns it once it holds unsaved edits', async ({ browser }) => {
-  const [first, second, mine] = ['/e2e-uc-ana-1', '/e2e-uc-ana-2', '/e2e-uc-ben'].map((p) => `${p}-${Date.now()}`)
+  const [first = '', second = '', mine = ''] = ['/e2e-uc-ana-1', '/e2e-uc-ana-2', '/e2e-uc-ben'].map((p) => `${p}-${Date.now()}`)
   const traps = 'Trap paths'
   const ana = await browserOf(browser, THE_OPERATOR)
   const ben = await browserOf(browser, THE_OPERATOR)

@@ -29,7 +29,7 @@ test.setTimeout(120_000)
 test.afterEach(() => given.fileRules())
 
 test('U6 a token rotated in the config sends the open session back to the gate; the new one gets in, the old one never again', async ({ browser }) => {
-  const [before, after] = ['one', 'two'].map((n) => `e2e-rotate-${n}-${Date.now()}`)
+  const [before = '', after = ''] = ['one', 'two'].map((n) => `e2e-rotate-${n}-${Date.now()}`)
   try {
     const team = await given.secondConsole(before)
     const operator = await browserOf(browser, team)

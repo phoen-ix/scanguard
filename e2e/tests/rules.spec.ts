@@ -114,7 +114,7 @@ for (const [group, label, value, message] of [
   ['Distinct failing paths', 'Leak interval', 'soon', '"soon" is not a valid duration'],
   ['Allowlist', 'Never-ban CIDRs', '10.0.0.0/33', '"10.0.0.0/33" is not a valid CIDR'],
   ['Enforcement', 'Reject status', '99', '99 is not a final HTTP status code (200-599)'],
-]) {
+] as const) {
   test(`a rejected edit (${label}: ${value}) shows the parser's reason and changes nothing`, async ({ page, request }) => {
     await editorReady(page)
     await field(page, group, label).fill(value)

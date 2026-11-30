@@ -67,7 +67,7 @@ for (const [what, key, duration, message] of [
   ['the host itself', '127.0.0.1', '1h', 'refusing to ban 127.0.0.1/32: it overlaps trusted proxy 127.0.0.1/32'],
   ['an IPv6 prefix narrower than the key width', '2001:db8::1/128', '1h', 'is narrower than the /64 that requests are keyed at'],
   ['a duration that is not one', '198.18.0.9', 'soon', 'duration: "soon" is not a valid duration'],
-]) {
+] as const) {
   test(`the form refuses ${what}, with the reason`, async ({ page, request }) => {
     await unlock(page)
     const before = (await api(request, '/api/state')).bansTotal
