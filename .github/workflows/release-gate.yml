@@ -1,4 +1,4 @@
-# fleet-copy: ngnt-geiger-counter@2a5b80a485c0 .github/workflows/release-gate.yml
+# fleet-copy: ngnt-geiger-counter@ae8a76682b47 .github/workflows/release-gate.yml
 # Release gate (owner decision 2026-11-22): tag only a commit whose fleet e2e run was green with no flaky
 # test. fleet posts that verdict as the commit status fleet/e2e (`fleet gate <repo> <sha> --post`).
 name: Release gate
@@ -11,6 +11,7 @@ permissions:
 jobs:
   gate:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: fleet/e2e passed on the tagged commit
         env:

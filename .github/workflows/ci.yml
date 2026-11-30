@@ -13,13 +13,18 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     name: unit tests
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           # Must match the go directive in go.mod. Traefik interprets this plugin
           # with Yaegi (v0.16.3 in v3.8.0), which exposes only the Go 1.22 standard library —
@@ -50,13 +55,14 @@ jobs:
   yaegi:
     name: interpreter smoke test
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Yaegi resolves the plugin from a GOPATH source tree, so it has to live
           # at the import path Traefik would use.
           path: go/src/github.com/phoen-ix/scanguard
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.22"
       - name: run the plugin under Yaegi
@@ -71,6 +77,7 @@ jobs:
   dependencies:
     name: no third-party dependencies
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: the plugin module must stay dependency-free
@@ -88,6 +95,7 @@ jobs:
   e2e:
     name: console e2e
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -113,6 +121,7 @@ jobs:
   integration:
     name: traefik ${{ matrix.traefik }}
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     env:
       # Always an explicit compose project name (CLAUDE.md): a bare `docker
       # compose` names the project after the directory, "examples".
@@ -129,7 +138,7 @@ jobs:
         run: |
           sed -i "s|image: traefik:v3.8.0|image: traefik:${{ matrix.traefik }}|" docker-compose.yml
           docker compose up -d
-          for i in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             curl -sf http://localhost:18081/api/overview >/dev/null && break
             sleep 2
           done
