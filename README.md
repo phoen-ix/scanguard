@@ -30,7 +30,7 @@ experimental:
       version: v0.2.0
 ```
 
-**Contents:** [What it does](#what-it-does) · [The console](#the-console) · [Honest comparison](#honest-comparison) · [Install](#install) · [⚠️ Client IP](#-client-ip-or-how-to-take-your-own-site-down) · [⚠️ WebSockets, SSE and gRPC](#-websockets-sse-and-grpc) · [Firewall](#blocking-at-the-firewall) · [Configuration](#configuration) · [Development](#development) · [Performance](#performance) · [Limitations](#limitations) · [Documentation](#documentation)
+**Contents:** [What it does](#what-it-does) · [The console](#the-console) · [Honest comparison](#honest-comparison) · [Quick start](#quick-start) · [⚠️ Client IP](#-client-ip-or-how-to-take-your-own-site-down) · [⚠️ WebSockets, SSE and gRPC](#-websockets-sse-and-grpc) · [Firewall](#blocking-at-the-firewall) · [Configuration](#configuration) · [Development](#development) · [Performance](#performance) · [Limitations](#limitations) · [Documentation](#documentation)
 
 ## What it does
 
@@ -156,7 +156,7 @@ log plumbing, no hub. If that is what you want, this is for you.
 | Bounded memory | ✅ | ✅ | ❌ (no eviction) |
 | Trusted-proxy validation | ✅ | ✅ | ❌ (spoofable) |
 
-## Install
+## Quick start
 
 ### Local plugin (recommended to start)
 
@@ -603,9 +603,9 @@ Benchmarks and why there is no literal pre-filter: [docs/performance.md](docs/pe
 - [docs/development.md](docs/development.md) — the Yaegi interpreter traps
 - [e2e/COVERAGE.md](e2e/COVERAGE.md) — every feature and the test that covers it
 
-## Licence
+## License
 
-MIT. Default rulesets were written for this project; the design owes a debt to
+MIT - see [LICENSE](LICENSE). Default rulesets were written for this project; the design owes a debt to
 [tomMoulard/fail2ban](https://github.com/tomMoulard/fail2ban) (MIT),
 [CrowdSec](https://github.com/crowdsecurity/crowdsec) (MIT) — whose distinct-path
 bucket model is the single best idea here — and
