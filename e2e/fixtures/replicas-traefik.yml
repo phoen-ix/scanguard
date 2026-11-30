@@ -4,11 +4,11 @@ log:
   level: INFO
 entryPoints:
   web:
-    address: ":80"
+    address: ':80'
     forwardedHeaders:
       trustedIPs: [127.0.0.1/32, 172.16.0.0/12]
   admin:
-    address: ":9900"
+    address: ':9900'
 providers:
   file:
     directory: /etc/traefik/dynamic

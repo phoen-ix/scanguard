@@ -1,4 +1,4 @@
-import { defineConfig, devices } from '@playwright/test'
+import { defineConfig, devices } from '@playwright/test';
 
 /* The console e2e suite (./tests); e2e/COVERAGE.md maps every console feature
  * to its test.
@@ -29,4 +29,4 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
-})
+});

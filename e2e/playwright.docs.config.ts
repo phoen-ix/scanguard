@@ -1,4 +1,4 @@
-import { defineConfig, devices } from '@playwright/test'
+import { defineConfig, devices } from '@playwright/test';
 
 /* The docs tour (./docs): screenshots of the console for the README and
  * docs/screenshots/README.md, and a render check of every state it visits.
@@ -32,4 +32,4 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     trace: 'off',
   },
-})
+});

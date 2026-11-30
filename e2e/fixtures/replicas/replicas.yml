@@ -11,7 +11,7 @@ http:
           store:
             backend: redis
             snapshotInterval: 30s
-            redis: { address: "valkey:6379", keyPrefix: "e2e:" }
+            redis: { address: 'valkey:6379', keyPrefix: 'e2e:' }
           clientIP: { trustedProxies: [127.0.0.1/32, 172.16.0.0/12], header: X-Real-Ip }
           detectors: { honeypots: { enabled: true, paths: [/e2e-redis/trap] } }
     e2e-redis-ui:

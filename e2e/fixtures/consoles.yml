@@ -50,7 +50,7 @@ http:
           clientIP: { trustedProxies: [127.0.0.1/32, 172.16.0.0/12], header: X-Real-Ip }
           detectors: { honeypots: { enabled: true, paths: [/e2e-sso/trap] } }
           # The harness's webhook sink: usecases/bans.spec.ts reads who it is told lifted a ban.
-          notify: { webhooks: [{ url: "http://hookrecv:8080/ban", events: [ban, unban] }] }
+          notify: { webhooks: [{ url: 'http://hookrecv:8080/ban', events: [ban, unban] }] }
     e2e-sso-ui:
       plugin:
         scanguard:
