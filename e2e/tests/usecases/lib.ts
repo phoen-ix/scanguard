@@ -121,7 +121,10 @@ export function clientAt(ip: string) {
 /** What the webhook consumer (the harness's sink, examples/hookrecv.py) was
  * sent about `key`, oldest first: "<kind>" or "<kind> by <actor>". */
 export async function delivered(key: string): Promise<string[]> {
-  type Received = { path: string; json: { event?: { kind: string; key: string; actor?: string } } | null };
+  interface Received {
+    path: string;
+    json: { event?: { kind: string; key: string; actor?: string } } | null;
+  }
   const all = (await (
     await fetch(`${process.env.E2E_HOOKS_URL ?? 'http://localhost:8899'}/received`)
   ).json()) as Received[];

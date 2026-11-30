@@ -22,7 +22,7 @@ cd examples && export COMPOSE_PROJECT_NAME=scanguard_e2e && docker compose up -d
 docker compose down -v --remove-orphans
 # console e2e suite (starts and removes its own harness, project scanguard_e2e)
 scripts/e2e.sh [playwright args]               # e2e/COVERAGE.md maps features to tests
-(cd e2e && npm run typecheck && npm run lint)   # tsc + no-floating-promises (CI e2e job)
+(cd e2e && npm run typecheck && npm run lint && npm run format:check)   # tsc 7, typed ESLint, Prettier (CI e2e job)
 # docs screenshots (starts and removes its own harness, project scanguard_docs)
 (cd e2e && npm ci && npx playwright install chromium)
 scripts/docs-screenshots.sh [outdir]           # default docs/screenshots

@@ -1,6 +1,6 @@
 import { expect, test as base, type APIRequestContext, type Locator, type Page, type Request } from '@playwright/test';
 
-import { CONSOLE, CONSOLES, MAIN, SITE, type Console } from './consoles';
+import { CONSOLE, MAIN, SITE, type Console } from './consoles';
 
 export * from './consoles';
 export * from './source';
@@ -38,7 +38,7 @@ export async function probe(request: APIRequestContext, ip: string | null, path:
 export async function api<T = any>(
   request: APIRequestContext,
   path: string,
-  { method = 'GET', data, c = MAIN as Console }: { method?: string; data?: unknown; c?: Console } = {},
+  { method = 'GET', data, c = MAIN }: { method?: string; data?: unknown; c?: Console } = {},
 ): Promise<T> {
   const headers: Record<string, string> = { 'X-Scanguard-Action': '1' };
   if (c.token) headers['X-Scanguard-Token'] = c.token;
