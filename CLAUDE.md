@@ -102,7 +102,7 @@ Anything that starts Docker goes through `~/repos/.fleet/scripts/slot heavy scan
   with go/ast) with every method as every kind of caller, `e2e/tests/source.ts`
   reads routes, panels, tiles and rule groups from the source instead of
   copying them, and `coverage_test.go` checks every count in `e2e/COVERAGE.md`.
-  `npm install` in e2e/ writes `node_modules/go.mod`, so eslint's dependency
+  `e2e/go.mod` makes e2e/ a module of its own, so eslint's dependency
   `flatted` (it ships a Go package) stays out of this module's `./...`.
 - Docs tour (`e2e/docs/`): screenshot names are stable once committed;
   `tour.spec.ts` pins every server timestamp to 2026-06-15 10:00 Vienna so two
