@@ -15,3 +15,13 @@ tools/yaegi-smoke/vendor/
 
 # The e2e suite's extra consoles and notify-check.sh's dead webhook, while they run.
 examples/dynamic/zz-*.yml
+
+# Secrets, envs, test and coverage output (fleet STANDARDS.md)
+.env
+.venv/
+__pycache__/
+.coverage
+htmlcov/
+coverage/
+test-results/
+playwright-report/
