@@ -27,7 +27,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           # Must match the go directive in go.mod. Traefik interprets this plugin
-          # with Yaegi (v0.16.3 in v3.8.0), which exposes only the Go 1.22 standard library —
+          # with Yaegi (v0.16.3 in v3.8.0), which exposes only the Go 1.22 standard library:
           # building with a newer toolchain would happily accept APIs that fail at
           # plugin load time.
           go-version: "1.22"
@@ -150,7 +150,7 @@ jobs:
         working-directory: examples
         run: |
           # A plugin that failed to load shows up as "invalid middleware type or
-          # middleware does not exist", and routes using it silently 404 — which
+          # middleware does not exist", and routes using it silently 404, which
           # is exactly how this breaks on a Traefik upgrade.
           #
           # The log goes to a file first. `docker compose logs | grep -q` under
