@@ -65,6 +65,9 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.22"
+          # The checkout is not at the workspace root, where setup-go looks for a go.mod: without this the
+          # cache restore warned on every run. The smoke tool is the module with dependencies (Yaegi).
+          cache-dependency-path: go/src/github.com/phoen-ix/scanguard/tools/yaegi-smoke/go.sum
       - name: run the plugin under Yaegi
         working-directory: go/src/github.com/phoen-ix/scanguard/tools/yaegi-smoke
         env:
