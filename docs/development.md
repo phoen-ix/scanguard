@@ -2,7 +2,7 @@
 
 **`tools/yaegi-smoke` is the most important thing in this repository.** Traefik
 does not compile plugins, it interprets them with
-[Yaegi](https://github.com/traefik/yaegi) — v0.16.3 in the pinned Traefik v3.8.0,
+[Yaegi](https://github.com/traefik/yaegi) — v0.16.3 in the pinned Traefik v3.8.2,
 which the smoke test follows, and in v3.7 — which exposes only the
 **Go 1.22** standard library. Traefik v3.8 also ships Yaegi v2 as an
 experimental runtime; it runs only plugins whose manifest sets `runtimeVersion: v2`
