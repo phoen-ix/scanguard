@@ -139,7 +139,7 @@ jobs:
       - name: start the harness
         working-directory: examples
         run: |
-          sed -i "s|image: traefik:v3.8.0|image: traefik:${{ matrix.traefik }}|" docker-compose.yml
+          sed -i "s|image: traefik:v3.8.2|image: traefik:${{ matrix.traefik }}|" docker-compose.yml
           docker compose up -d
           for _ in $(seq 1 30); do
             curl -sf http://localhost:18081/api/overview >/dev/null && break

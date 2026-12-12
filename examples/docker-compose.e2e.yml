@@ -6,7 +6,7 @@
 # both together.
 services:
   valkey:
-    image: valkey/valkey:9.2.1-alpine3.24
+    image: valkey/valkey:9.2.2-alpine3.25
     expose: ["6379"]
     healthcheck:
       test: ["CMD", "valkey-cli", "ping"]
@@ -15,7 +15,7 @@ services:
       retries: 10
 
   replica-a:
-    image: traefik:v3.8.0
+    image: traefik:v3.8.2
     command: [--configFile=/etc/traefik/traefik.yml]
     ports:
       - "${SG_REPLICA_A_WEB:-127.0.0.1:8801}:80"
@@ -27,7 +27,7 @@ services:
     depends_on: [site, valkey]
 
   replica-b:
-    image: traefik:v3.8.0
+    image: traefik:v3.8.2
     command: [--configFile=/etc/traefik/traefik.yml]
     ports:
       - "${SG_REPLICA_B_WEB:-127.0.0.1:8802}:80"
