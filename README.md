@@ -10,7 +10,7 @@ One artifact. No sidecar, no database, no agent. MIT.
 
 <img src="docs/screenshots/console-overview.png" alt="The scanguard console: request and ban counters, then the active ban list with the detector and rule behind each ban" width="800">
 
-**Status:** [v0.2.0](https://github.com/phoen-ix/scanguard/releases/tag/v0.2.0), tested against Traefik v3.8.0.
+**Status:** [v0.3.0](https://github.com/phoen-ix/scanguard/releases/tag/v0.3.0), tested against Traefik v3.8.2.
 
 </div>
 
@@ -27,7 +27,7 @@ experimental:
   plugins:
     scanguard:
       moduleName: github.com/phoen-ix/scanguard
-      version: v0.2.0
+      version: v0.3.0
 ```
 
 **Contents:** [What it does](#what-it-does) · [The console](#the-console) · [Honest comparison](#honest-comparison) · [Quick start](#quick-start) · [⚠️ Client IP](#-client-ip-or-how-to-take-your-own-site-down) · [⚠️ WebSockets, SSE and gRPC](#-websockets-sse-and-grpc) · [Firewall](#blocking-at-the-firewall) · [Configuration](#configuration) · [Development](#development) · [Performance](#performance) · [Limitations](#limitations) · [Documentation](#documentation)
