@@ -559,7 +559,7 @@ Roughly a third of the raw proxy throughput (2760 vs 8790 req/s, measured on
 Traefik v3.7.10): the price of an interpreted plugin, and still five to ten times
 a "hundreds of requests per second" workload.
 
-- **Already-banned request:** 770 ns.
+- **Already-banned request:** 975 ns.
 - **Dominant cost:** user-agent matching; turning that detector off buys most of
   the throughput back.
 
