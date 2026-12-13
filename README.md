@@ -36,7 +36,7 @@ experimental:
 
 | | |
 |---|---|
-| **Signature probes** | 110 curated paths that only a scanner asks for. Blocked before the request reaches your backend. |
+| **Signature probes** | 114 curated paths that only a scanner asks for. Blocked before the request reaches your backend. |
 | **Distinct-404 floods** | A leaky bucket over *distinct* failing paths — so a scanner walking a wordlist is caught, and a real user hammering one broken link never is. `leak` is a drain rate, not a window: a source probing slower than one path per interval never trips, so it is the setting that decides how slow a scanner may be. Opt-in `perHost` counts the same path on another hostname as a new one: three webshell names tried on nineteen sites are three distinct paths without it. |
 | **Honeypots** | Paths you invent that no legitimate client could know. One hit, instant ban, effectively zero false positives. |
 | **Scanner user-agents** | nikto, sqlmap, nuclei, masscan, zgrab and friends. Generic clients like `curl` and `python-requests` are deliberately *not* in the defaults. Opt-in `staleBrowsers` adds browsers that predate TLS 1.2 (IE up to 8 on Windows up to Vista, AOL, the `U` token desktop browsers dropped in 2011): over HTTPS that header is forged, and it is what a credential-stuffing tool with an old user-agent list sends. |

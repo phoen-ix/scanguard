@@ -75,6 +75,11 @@ var defaultSignatures = []string{
 	// optional extension here used to duplicate (and which() then named this one).
 	`(?:^/|/\.[^/]+/)(?:credentials|secrets|id_rsa)$`,
 	`/(?:credentials|secrets|id_rsa)\.(?:txt|json|yml|yaml)$`,
+	// The singular, at the webroot only. /secret.json and /secret.yaml head the
+	// same wordlists (205 sources in 14 days at one deployment), but a repository
+	// on a code-hosting site keeps a Kubernetes secret.yaml under its own path,
+	// and a reader there must not be banned for opening it.
+	`^/secret\.(?:txt|json|ya?ml)$`,
 	// Cloud, container and mail credentials, all dotfiles a webroot never serves.
 	// Seen probed as one set by the same wordlists that ask for /.env: 1,616
 	// requests from 108 addresses in nine days at one small deployment.
@@ -98,6 +103,9 @@ var defaultSignatures = []string{
 	// Database and admin panels.
 	`/(?:phpmyadmin|phpmyadm1n|pma|myadmin|mysqladmin)(?:/|$)`,
 	`/adminer(?:\.php|/|$)`,
+	// CouchDB's list of databases, the opening request of a sweep for an open
+	// CouchDB. 66 sources in 14 days at one deployment.
+	`^/_all_dbs$`,
 	// Webroot only. Every one of the 19 hits this produced on a live deployment
 	// was at the top level; unanchored it also matched /downloads/site.zip and
 	// /releases/web.zip, which are ordinary assets.
@@ -165,6 +173,9 @@ var defaultSignatures = []string{
 	`/goform/`,
 	`/setup\.cgi`,
 	`/remote/fgt_lang`,
+	// FortiGate's SSL-VPN again: its login check, sent without the language probe
+	// above. 24 sources in 14 days at one deployment.
+	`/remote/logincheck$`,
 	`/dana-na/`,
 	`/\+cscoe\+/`,
 	// MobileIron CVE-2020-15505 is sent as /mifs/.;/services/LogService. Traefik's
@@ -187,6 +198,10 @@ var defaultSignatures = []string{
 	`/actuator/(?:env|heapdump|jolokia|threaddump|configprops|beans|mappings)`,
 	`/console/login/loginform\.jsp`,
 	`/telescope/requests`,
+	// ConnectWise ScreenConnect's client installer, which is how a sweep finds a
+	// ScreenConnect server and which nothing else serves. 18 sources, 125
+	// requests in 14 days at one deployment.
+	`/bin/screenconnect\.clientsetup\.`,
 	`/server-status$`,
 	// NOT /.well-known/traffic-advice: Chrome's Private Prefetch Proxy fetches it
 	// from ordinary sites, and on a live deployment it matched six of Google's
@@ -351,6 +366,15 @@ var defaultUserAgents = []string{
 	// endpoints, at roughly one attempt an hour per address. 4,277 requests from
 	// 21 addresses in nine days at one deployment, every one a credential probe.
 	`^mozilla/5\.0 \([^)]*\) chrome/[\d.]+$`,
+	// The same forgery cut short at the other end: a browser string that stops
+	// after the WebKit token, where every WebKit browser goes on with "(KHTML,
+	// like Gecko)". One such string sent 288,789 requests from 266 addresses in
+	// 14 days at one deployment, a third of all its traffic, and each address
+	// was caught only once it asked for a signature path. The platform is part
+	// of the pattern on purpose: Bytespider's string, "Mozilla/5.0 (compatible;
+	// Bytespider; ...) AppleWebKit/537.36", ends the same way, and what happens
+	// to a crawler is for the crawler policy to say.
+	`^mozilla/5\.0 \((?:windows nt|macintosh|x11)[^)]*\) applewebkit/[\d.]+$`,
 
 	// Self-identifying scanners with no signature-visible path: like the survey
 	// scanners above they mostly request "/", so the user-agent is the only thing

@@ -488,6 +488,28 @@ func TestRulesAddedFromMeasuredTraffic(t *testing.T) {
 		}
 	}
 
+	// The same string cut off after the WebKit token, verbatim from the traffic
+	// the rule was derived from: no browser stops there.
+	for _, ua := range []string{
+		"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+		"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+		"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36",
+	} {
+		if !s.uaMatcher.match(ua) {
+			t.Errorf("default user-agents do not match the truncated browser string %q", ua)
+		}
+	}
+	// Bytespider's own string ends the same way and it is a crawler, so the
+	// crawler policy decides about it. Headless Chrome goes on past the token.
+	for _, ua := range []string{
+		"Mozilla/5.0 (compatible; Bytespider; spider-feedback@bytedance.com) AppleWebKit/537.36",
+		"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/120.0.0.0 Safari/537.36",
+	} {
+		if s.uaMatcher.match(ua) {
+			t.Errorf("default user-agents falsely match %q", ua)
+		}
+	}
+
 	// The crawler list must never contain a search engine — the curation promise
 	// that makes `crawlers: ban` safe to offer at all.
 	for _, ua := range []string{
@@ -621,6 +643,35 @@ func TestConfigFileSignaturesAreCovered(t *testing.T) {
 		"/api/server-info", "/blog/phpinfo", "/sites/default/default.settings.php",
 		"/app/etc/local.xml.template", "/config.php.dist", "/parameters.yml.dist",
 		"/debug/default/viewer", "/actuator/health", "/compose", "/jenkins", "/config/master.keys",
+	} {
+		if s.sigMatcher.match(path) {
+			t.Errorf("default signatures falsely match %s", path)
+		}
+	}
+}
+
+// One more credential file and three server fingerprints, added from 14 days of
+// live traffic. None was answered by a real service, and each is the opening
+// request of a sweep for one product.
+func TestServerFingerprintSignaturesAreCovered(t *testing.T) {
+	s := mustSettings(t, nil)
+
+	for _, path := range []string{
+		"/secret.json", "/secret.yaml", "/secret.yml", "/secret.txt",
+		"/remote/logincheck", "/_all_dbs",
+		"/Bin/ScreenConnect.ClientSetup.msi", "/bin/screenconnect.clientsetup.exe",
+	} {
+		if !s.sigMatcher.match(path) {
+			t.Errorf("default signatures do not match %s", path)
+		}
+	}
+	for _, path := range []string{
+		// A repository's own Kubernetes manifest on a code-hosting site.
+		"/owner/repo/src/branch/main/k8s/secret.yaml", "/owner/repo/raw/branch/main/secret.json",
+		"/secret", "/secret.html", "/secrets-management", "/api/secret.jsonp",
+		"/remote/login", "/remote/logincheckout",
+		"/db/_all_dbs", "/_all_dbs/x", "/_all_docs",
+		"/bin/screenconnect", "/downloads/screenconnect-guide.pdf",
 	} {
 		if s.sigMatcher.match(path) {
 			t.Errorf("default signatures falsely match %s", path)
